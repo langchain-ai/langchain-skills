@@ -189,8 +189,10 @@ commands above to confirm:
   project, and nowhere else.
 - The run tree has the expected structure, with no duplicate or orphaned runs.
 - `thread_id` and the chosen metadata appear on child runs, not only the root.
-  LangSmith does not propagate metadata or tags from parent to child runs, so
-  attach them explicitly to each child run that needs them.
+  By default the SDK copies a parent's tags and metadata onto runs nested
+  under it, and code that passes `inherit_parent_tags_and_metadata=False` to
+  `tracing_context` turns this off. Read the child runs rather than assuming
+  either way, and attach `thread_id` explicitly to any child run that lacks it.
 - Inputs, outputs, and metadata contain no secrets or data that should have
   been redacted.
 - Calls across services appear as one trace.
