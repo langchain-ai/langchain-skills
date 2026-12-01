@@ -103,9 +103,10 @@ decision model, filter those workflows on the judge's verdict key so first-pass
 false positives do not drive them. Without a judge, use the primary score and
 account for its uncertainty.
 
-- **Find recurring failure modes:** Create an insight whose run filters select
-  the confirmed cases, or add a Boolean filter attribute that describes the
-  failure. Keep each insight focused on one behavior.
+- **Find recurring failure modes:** Create an insight with a Boolean attribute
+  that describes the failure and has **Filter** selected, so Insights
+  categorizes only traces where it is true. The breakdown table shows feedback
+  scores per category. Keep each insight focused on one behavior.
 - **Send cases to people:** Create an automation rule that adds runs with the
   confirmed feedback to an annotation queue with a review rubric. Use a Custom
   App when reviewers need a tailored view of the trace, judge explanation, and

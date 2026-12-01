@@ -125,7 +125,7 @@ langsmith api runs/rules -X POST --body @judge-body.json --workspace $WS | jq '{
 
 - `filter` is the gate. It's the **run-level** filter, matching the run that carries the stage-1 score above your threshold.
 - The verdict key `perceived_error_reasoning` must differ from the stage-1 key.
-- `{{input}}` and `{{output}}` are the gated run's input and output, which is the thread's latest root run. Its output must contain the whole conversation (agents that return full message state do). Otherwise the judge only sees the last turn.
+- `{{input}}` and `{{output}}` are the gated run's own input and output: the thread's latest root run, where the stage-1 score lands. This judge is a run-level rule, so unlike a thread-level evaluator it doesn't assemble messages across the thread's traces. It sees the whole conversation only if that run's input or output carries the full history (agents that return full message state do); otherwise it sees only the last turn.
 - `is_tracing_disabled: true` keeps judge traces out of your trace volume.
 - `structured.model` is the saved config's model settings, which name the secret but don't contain it. Passing `playground_settings_id` instead is rejected with `400 Evaluator has no model configured`.
 
