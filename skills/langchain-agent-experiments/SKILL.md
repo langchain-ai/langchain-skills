@@ -21,6 +21,12 @@ the output shape.
 - **pytest or Vitest/Jest integration:** when the checks belong next to the
   code as test cases with assertions, run in CI, and the team already reads
   test output. Results are still logged to LangSmith as experiments.
+- **`langsmith experiments run`:** when the application is easiest to run as
+  a command, such as one written in another language. It runs the command once
+  per example, passing the inputs as JSON on stdin and reading one JSON value
+  from stdout. Only the evaluators attached to the dataset in LangSmith score
+  the results, and they do so asynchronously, so check scores later with
+  `langsmith experiments get`. It needs CLI 0.6.0 or later.
 - **Harbor task:** when the agent must act in a controlled environment, such as
   files, services, or a simulated user, and the verifier inspects the resulting
   state. Use `langchain-eval-engineering`.
@@ -79,7 +85,11 @@ langsmith examples list --dataset "support-agent-regression" --format json
 
 After that, change the dataset in place rather than uploading a new copy:
 
-- **Add:** `langsmith examples create`.
+- **Add:** `langsmith examples create`. To turn production runs into
+  examples, pass `--from-run <run-id>` (CLI 0.6.0 or later). Each example
+  links to its source run, and `--skip-duplicates` skips runs whose inputs are
+  already in the dataset. It copies the run's recorded outputs, so replace them
+  with assertions before the example serves as a reference.
 - **Edit:** `langsmith examples update` replaces each field it is given, so
   pass the full new value, such as every assertion, not just the one that
   changed.
@@ -210,10 +220,16 @@ the dataset when it should become the shared bar for every experiment. Do not
 run the same evaluator in both places under the same feedback key.
 
 ```bash
-langsmith evaluators upload my_evaluators.py --function exact_trajectory \
+langsmith evaluators upload exact_trajectory.py \
   --name "Exact trajectory" --dataset "support-agent-regression"
 langsmith evaluators rule list --dataset "support-agent-regression" --format json
 ```
+
+From CLI 0.6.0, `upload` sends the whole file, so its imports and helpers are
+kept, and the file must define `perform_eval` (Python) or `performEval`
+(JavaScript or TypeScript). `--function` is deprecated and will be removed in
+CLI 1.0.0. Earlier CLI versions require it, so update the CLI instead of
+relying on it.
 
 `langsmith evaluators create-llm` needs a server-supported serialized
 `--model-config`; take it from a working evaluator or the LangSmith UI rather
@@ -255,6 +271,14 @@ matching columns in the experiment view; check the docs for their current
 shape. Compare experiments on the same dataset version with the same
 evaluators. Use repetitions when the application is nondeterministic, and look
 at per-example differences, not only averages.
+
+To compare a candidate with a baseline from the terminal, run
+`langsmith experiments compare <baseline> <candidate> --format json` (CLI 0.6.0
+or later). It reports each feedback score, cost, latency, tokens, and error
+rate for both experiments and lists the examples that got worse (`pass_to_fail`,
+`score_drop`, or `new_error`). It treats higher scores as better, so read
+keys where lower is better in reverse. `--limit` caps the listed examples, but
+`regression_count` always gives the full count.
 
 An experiment's runs are recorded only in its own project. To also keep them in
 a tracing project, follow
