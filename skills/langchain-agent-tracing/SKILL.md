@@ -155,6 +155,14 @@ whole request appears as one trace. The caller sends the current run's headers
 continues the trace from them through the SDK's tracing context or its tracing
 middleware. Calls into a deployed Agent Server have their own guide.
 
+When a Python agent calls an MCP server that you also run, wrap the client and
+the server with the SDK's MCP wrappers (`wrap_mcp_client` and
+`wrap_mcp_server` from `langsmith.integrations.mcp`) instead of passing headers
+by hand. Each tool call becomes a `tool` run, and with `distributed_tracing=True`
+on both sides the server's run nests under the client's, so the agent and the
+server appear as one trace. This requires `mcp>=2`; check the reference for the
+current signatures.
+
 Only accept these headers from trusted internal services. They control how runs
 are recorded, so strip them from untrusted inbound requests at the gateway.
 
