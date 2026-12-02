@@ -213,8 +213,9 @@ the dataset when it should become the shared bar for every experiment. Do not
 run the same evaluator in both places under the same feedback key.
 
 The uploaded file is sent as is and must define the entry point itself:
-`perform_eval(run, example)` in Python or `performEval` in JavaScript, so keep
-each attached evaluator in its own file.
+`perform_eval(run, example)` in Python or `performEval` in JavaScript, or
+`evaluate(ctx)` for an advanced evaluator, so keep each attached evaluator in
+its own file.
 
 ```bash
 langsmith evaluators upload exact_trajectory.py \
