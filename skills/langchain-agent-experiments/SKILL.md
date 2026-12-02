@@ -209,8 +209,12 @@ Iterate in code until an evaluator's definition is stable, then attach it to
 the dataset when it should become the shared bar for every experiment. Do not
 run the same evaluator in both places under the same feedback key.
 
+The CLI uploads the whole file unchanged. Define the entry point in the file:
+`perform_eval` for Python, `performEval` for JavaScript or TypeScript, or
+`evaluate(ctx)` for advanced evaluators.
+
 ```bash
-langsmith evaluators upload my_evaluators.py --function exact_trajectory \
+langsmith evaluators upload my_evaluators.py \
   --name "Exact trajectory" --dataset "support-agent-regression"
 langsmith evaluators rule list --dataset "support-agent-regression" --format json
 ```
