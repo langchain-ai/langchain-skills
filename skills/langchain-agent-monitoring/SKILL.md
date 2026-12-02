@@ -53,9 +53,10 @@ to the application and are observable in its traces.
   `thread_id`, then inspect feedback on the latest root run after the thread
   goes idle. Check current docs or API schema for the payload shape.
 - **Run-level code evaluator:** Check `langsmith evaluators upload --help` and
-  upload a tested evaluator function with its file, `--function`, `--name`, and
-  `--project-id`. Use current docs or the SDK when the needed behavior exceeds
-  the CLI's options.
+  pass the tested evaluator file as a positional argument with `--name` and
+  `--project-id`. The file must define `perform_eval` (Python) or `performEval`
+  (JavaScript/TypeScript) for a basic evaluator. Use current docs or the SDK
+  when the needed behavior exceeds the CLI's options.
 
 ## Cover more traffic with a decision model
 
