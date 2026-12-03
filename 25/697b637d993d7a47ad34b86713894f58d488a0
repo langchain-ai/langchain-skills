@@ -1,0 +1,19 @@
+skills/langchain-agent-experiments/SKILL.md
+  s_d59adbfde667f6::t_b7f89bb7e41f28 285-287
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "25697b637d993d7a47ad34b86713894f58d488a0",
+  "prompts": {},
+  "sessions": {
+    "s_d59adbfde667f6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8c73db69-ff28-4bc1-9efa-df896cc5eecc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "jacobkleiman-LC <jacob.kleiman@langchain.dev>"
+    }
+  }
+}
