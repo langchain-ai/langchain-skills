@@ -128,6 +128,14 @@ during authentication. The guide also covers self-hosted instances and profile
 selection. The CLI is optional when you only need the documentation MCP or work
 through the SDK.
 
+With LangSmith CLI v0.6.0 or later, `langsmith setup` can install the skills
+for Claude Code, Cursor, and Codex: it installs this plugin in Claude Code and
+copies the skills into `~/.cursor/skills/` and `~/.codex/skills/`. It also
+registers the hosted LangSmith MCP server, which this plugin does not. Run
+`langsmith setup --dry-run` to preview the changes, or pass `--no-mcp` to
+install only the skills. See
+[Set up coding agents](https://docs.langchain.com/langsmith/langsmith-cli#set-up-coding-agents).
+
 The user's coding-agent or workspace policy may disable MCP servers. In that
 case, use official web documentation, installed package source and types, and
 CLI help to verify implementation details.
@@ -175,7 +183,12 @@ the plugin skip these redirects.
 3. **Installed the `langsmith-skills` Claude Code plugin:** run
    `claude plugin marketplace remove langsmith-skills`, which also uninstalls
    its plugin.
-4. **Installed this plugin before version 0.2.0:** nothing to remove. Run
+4. **Installed through `langsmith setup`:** update the CLI to v0.6.0 or later
+   (`langsmith self-update`) and run `langsmith setup` again. It replaces the
+   skills it installed from `langsmith-skills`: in Claude Code it removes the
+   old plugin, and in Cursor and Codex it removes the old skill folders it
+   installed.
+5. **Installed this plugin before version 0.2.0:** nothing to remove. Run
    `claude plugin update langchain-skills@langchain-skills` and turn on
    [auto-update](#updates).
 
