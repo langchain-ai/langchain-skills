@@ -156,7 +156,7 @@ current flags and settings.
   becomes a feedback score, a trial that raised gets `harbor_error` feedback,
   and each trial run carries token counts and cost. It works with any Harness,
   but the experiment includes the agent's own trace only when the Harness
-  traces to LangSmith. It needs `LANGSMITH_API_KEY` or a `LANGSMITH_PROFILE`.
+  traces to LangSmith. It needs `LANGSMITH_API_KEY`.
   Confirm the target workspace and endpoint before the run.
 - **Run LangGraph or Deep Agents code (`--agent langgraph`):** installs the
   project from its `langgraph.json` inside each trial container and runs the
