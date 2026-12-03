@@ -57,8 +57,8 @@ to the application and are observable in its traces.
   0.6.0 the whole file is uploaded, so imports and helpers are kept, and it
   must define `perform_eval` (Python) or `performEval` (JavaScript or
   TypeScript). `--advanced` creates an advanced code evaluator that runs in a
-  sandbox; its file defines `evaluate(ctx)` instead. Use
-  current docs or the SDK when the needed behavior exceeds the CLI's options.
+  sandbox; its file defines `evaluate(ctx)` instead. Use current docs or the
+  SDK when the needed behavior exceeds the CLI's options.
 
 ## Cover more traffic with a decision model
 
@@ -84,7 +84,7 @@ judge reading only the last turn can disagree for the wrong reason. Accepting
 some first-pass false positives can increase coverage while limiting expensive
 judging to a smaller slice.
 
-To create the decision model, the gated judge, and an Insights job on confirmed
+To create the decision model, the gated judge, and an insight on confirmed
 cases with the CLI, follow [Chained eval CLI setup](references/chained-eval-cli-setup.md).
 
 Treat judge verdicts as fallible estimates, not ground truth. Spot-check flagged
@@ -112,10 +112,14 @@ decision model, filter those workflows on the judge's verdict key so first-pass
 false positives do not drive them. Without a judge, use the primary score and
 account for its uncertainty.
 
-- **Find recurring failure modes:** Create an insight with a Boolean attribute
-  that describes the failure and has **Filter** selected, so Insights
-  categorizes only traces where it is true. The breakdown table shows feedback
-  scores per category. Keep each insight focused on one behavior.
+- **Find recurring failure modes:** Create an insight whose run filter selects
+  the flagged cases on that feedback key, as in the
+  [CLI setup](references/chained-eval-cli-setup.md). To narrow further by a
+  property no evaluator scores, add a Boolean attribute with **Filter**
+  selected. An insight without a filter categorizes all traffic, which answers
+  a broader question than why the flagged cases failed. The breakdown table
+  shows feedback scores per category. Keep each insight focused on one
+  behavior.
 - **Send cases to people:** Create an automation rule that adds runs with the
   confirmed feedback to an annotation queue with a review rubric. Use a Custom
   App when reviewers need a tailored view of the trace, judge explanation, and
@@ -167,7 +171,11 @@ https://docs.langchain.com/llms.txt and https://reference.langchain.com/llms.txt
 Use the authenticated `langsmith` CLI for supported workspace inspection and
 resource operations, and the SDK for evaluator code and evaluation runs. Before
 the first workspace command, check `langsmith --version` and authentication with
-`langsmith auth info`; do not call `langsmith auth token`. If a `langsmith` command or flag the skill names is missing from `langsmith --help`, the CLI is outdated: run `langsmith self-update`. If it prints a package-manager command (brew, pip, uv), run that instead of passing `--force`.
+`langsmith auth info`; do not call `langsmith auth token`.
+If a `langsmith` command or flag the skill names is missing
+from `langsmith --help`, the CLI is outdated: run `langsmith self-update`. If
+it prints a package-manager command (brew, pip, uv), run that instead of
+passing `--force`.
 Confirm the target workspace and pin it with `--workspace`. Request
 `--format json` when parsing results, and check each command's `--help` for
 current flags. Commands that replace or delete refuse to run without `--yes`,
