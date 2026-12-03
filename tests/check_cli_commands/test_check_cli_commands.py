@@ -184,6 +184,13 @@ class CheckCliCommandsTest(unittest.TestCase):
             ["unknown or hidden flag --session-id for `langsmith traces list`"],
         )
 
+    def test_args_after_double_dash_are_not_checked(self):
+        self.assertEqual(self.errors("langsmith traces list --limit 5 -- python app.py --x"), [])
+        self.assertEqual(
+            self.errors("langsmith traces list --bogus -- python app.py"),
+            ["unknown or hidden flag --bogus for `langsmith traces list`"],
+        )
+
     def test_allowed_hidden_flag_passes(self):
         self.assertEqual(self.errors('langsmith traces list --api-key "$KEY"'), [])
 

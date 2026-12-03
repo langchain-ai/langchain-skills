@@ -221,6 +221,8 @@ def check(command: Command) -> list[str]:
         if token in ("-h", "--help"):
             i += 1
             continue
+        if token == "--":
+            break  # the rest is a command for langsmith to run, not langsmith's own args
         if token.startswith("-") and token != "-":
             name, has_inline_value = token.split("=", 1)[0], "=" in token
             if name in ALLOWED_HIDDEN_FLAGS:
