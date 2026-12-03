@@ -21,6 +21,11 @@ the output shape.
 - **pytest or Vitest/Jest integration:** when the checks belong next to the
   code as test cases with assertions, run in CI, and the team already reads
   test output. Results are still logged to LangSmith as experiments.
+- **`langsmith experiments run`:** when the application is easiest to run as
+  a command, such as one written in another language. Only the evaluators
+  attached to the dataset score the results, and they do so asynchronously, so
+  read scores later with `langsmith experiments get`. It needs CLI 0.6.0 or
+  later.
 - **Harbor task:** when the agent must act in a controlled environment, such as
   files, services, or a simulated user, and the verifier inspects the resulting
   state. Use `langchain-eval-engineering`.
@@ -61,10 +66,11 @@ Use a different shape only when the check needs it:
 Start from production traces when they exist: they hold the inputs users
 actually send. Keep the root runs worth testing and write what a correct answer
 must contain. Do not copy the recorded output as the reference; that turns
-today's mistakes into the expected answer. Reviewers can write assertions while
-reviewing runs in a single-run annotation queue, and Engine can propose them
-for recurring issues; both save to a dataset. Keep failure and edge cases, not
-only the happy path.
+today's mistakes into the expected answer. For a recurring production issue,
+Engine can propose assertions; reviewers edit them in a single-run annotation
+queue and save them to a dataset. The queue shows assertions only on items
+Engine proposed, so write assertions for other cases in the dataset itself.
+Keep failure and edge cases, not only the happy path.
 
 ### Create and maintain it with the CLI
 
@@ -82,7 +88,8 @@ After that, change the dataset in place rather than uploading a new copy:
 - **Add:** `langsmith examples create`. To turn production failures into
   regression cases, pass run IDs with `--from-run` (repeatable, or `-` to read
   IDs from stdin) and `--skip-duplicates`; it copies each run's inputs and
-  outputs and keeps the link to the source run.
+  outputs and keeps the link to the source run. Replace the copied outputs with
+  assertions before the example serves as a reference.
 - **Edit:** `langsmith examples update` replaces each field it is given, so
   pass the full new value, such as every assertion, not just the one that
   changed.
@@ -275,9 +282,14 @@ langsmith experiments compare "support-agent-prompt-v1" "support-agent-prompt-v2
 ```
 
 `experiments run` records a failing example as an errored run and keeps going,
-so check `error_count` before reading scores. `experiments compare` reports
+so check `error_count` before reading scores. The attached evaluators score
+asynchronously, so confirm their scores have landed with
+`langsmith experiments get` before comparing. `experiments compare` reports
 each score, cost, latency and error-rate change and lists the examples that got
-worse; start the diagnosis below from those examples.
+worse (`pass_to_fail`, `score_drop`, or `new_error`); start the diagnosis
+below from those examples. It treats higher scores as better, so read keys
+where lower is better in reverse. `--limit` caps the listed examples, but
+`regression_count` always gives the full count.
 
 An experiment's runs are recorded only in its own project. To also keep them in
 a tracing project, follow
@@ -334,8 +346,11 @@ Use the authenticated `langsmith` CLI for datasets, examples, experiments, and
 evaluator rules, and the SDK for target functions, evaluator code, and
 experiment runs. Before the first workspace command, check `langsmith --version`
 and authentication with `langsmith auth info`; do not call `langsmith auth token`.
-If a `langsmith` command or flag is unknown, the CLI is outdated: run
-`langsmith self-update`. Confirm the target workspace and pin it with
+If a `langsmith` command or flag the skill names is missing
+from `langsmith --help`, the CLI is outdated: run `langsmith self-update`. If
+it prints a package-manager command (brew, pip, uv), run that instead of
+passing `--force`.
+Confirm the target workspace and pin it with
 `--workspace`. The SDK can read the CLI's saved profile, but environment
 variables and client arguments override it, so confirm the CLI and SDK target
 the same endpoint and workspace. Request `--format json` when parsing results,
