@@ -85,9 +85,15 @@ To create the decision model, the gated judge, and an Insights job on confirmed
 cases with the CLI, follow [Chained eval CLI setup](references/chained-eval-cli-setup.md).
 
 Treat judge verdicts as fallible estimates, not ground truth. Spot-check flagged
-cases with human review and sample below-threshold traffic to find misses. When
-chaining, use the judge's confirmed verdict for downstream triage or alerts;
-retain the first-pass score as context.
+cases with human review and sample below-threshold traffic to find misses. Before
+an online LLM judge's verdicts drive alerts or triage, align it with LangSmith's
+Align Evaluator flow, which works for evaluators on an agent environment as
+well as on datasets. Send a diverse, balanced sample of the environment's runs
+to the evaluator's annotation queue, have reviewers label them, then revise the
+judge prompt until its scores agree with the labels well enough for the
+decision they drive. `langchain-agent-experiments` covers the same loop for
+offline judges. When chaining, use the judge's confirmed verdict for downstream
+triage or alerts; retain the first-pass score as context.
 
 ## Validate the operating chain
 
