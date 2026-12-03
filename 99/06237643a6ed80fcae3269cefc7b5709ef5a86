@@ -1,0 +1,27 @@
+skills/langchain-agent-tracing/SKILL.md
+  s_d59adbfde667f6::t_46caacaec69a3c 19-21
+.claude-plugin/plugin.json
+  s_d59adbfde667f6::t_4396778d21bd0a 4
+.codex-plugin/plugin.json
+  s_d59adbfde667f6::t_82d00a252e1bf6 3
+plugin.json
+  s_d59adbfde667f6::t_a88edd1dd591b8 4
+pyproject.toml
+  s_d59adbfde667f6::t_cf14621d20f5d4 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9906237643a6ed80fcae3269cefc7b5709ef5a86",
+  "prompts": {},
+  "sessions": {
+    "s_d59adbfde667f6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8c73db69-ff28-4bc1-9efa-df896cc5eecc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "jacobkleiman-LC <jacob.kleiman@langchain.dev>"
+    }
+  }
+}
