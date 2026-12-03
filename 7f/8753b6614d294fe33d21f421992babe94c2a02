@@ -1,0 +1,30 @@
+skills/langchain-agent-experiments/SKILL.md
+  s_d59adbfde667f6::t_4366a0f7f48183 347-351
+skills/langchain-agent-monitoring/SKILL.md
+  s_d59adbfde667f6::t_b3bc62d5f70613 60-61
+  s_d59adbfde667f6::t_4366a0f7f48183 87,176-178
+  s_d59adbfde667f6::t_76a1231362f256 115-122
+  s_d59adbfde667f6::t_bcfe46b5cddf99 174-175
+skills/langchain-agent-tracing/SKILL.md
+  s_d59adbfde667f6::t_4366a0f7f48183 230-232
+  s_d59adbfde667f6::t_bcfe46b5cddf99 228-229
+skills/langchain-eval-engineering/references/discovery.md
+  s_d59adbfde667f6::t_4366a0f7f48183 112-115
+  s_d59adbfde667f6::t_bcfe46b5cddf99 110-111
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7f8753b6614d294fe33d21f421992babe94c2a02",
+  "prompts": {},
+  "sessions": {
+    "s_d59adbfde667f6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8c73db69-ff28-4bc1-9efa-df896cc5eecc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "jacobkleiman-LC <jacob.kleiman@langchain.dev>"
+    }
+  }
+}
