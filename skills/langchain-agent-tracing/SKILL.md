@@ -65,8 +65,8 @@ secrets often differ.
   workspace, or project.
 
 Compare the application's settings with what the CLI will query:
-`langsmith auth info --format json` reports the CLI's `api_url` and
-`workspace_id`. If they differ from the application's endpoint or workspace,
+`langsmith auth info --format json` reports the CLI's `api_url` and, when a
+profile or `LANGSMITH_WORKSPACE_ID` sets one, its `workspace_id`. If they differ from the application's endpoint or workspace,
 pass `--api-url` and `--workspace` explicitly; otherwise verification searches
 the wrong place and a correctly sent trace looks missing.
 
@@ -155,6 +155,14 @@ whole request appears as one trace. The caller sends the current run's headers
 continues the trace from them through the SDK's tracing context or its tracing
 middleware. Calls into a deployed Agent Server have their own guide.
 
+When a Python agent calls an MCP server that you also run, wrap the client and
+the server with the SDK's MCP wrappers (`wrap_mcp_client` and
+`wrap_mcp_server` from `langsmith.integrations.mcp`) instead of passing headers
+by hand. Each tool call becomes a `tool` run, and with `distributed_tracing=True`
+on both sides the server's run nests under the client's, so the agent and the
+server appear as one trace. This requires `mcp>=2`; check the reference for the
+current signatures.
+
 Only accept these headers from trusted internal services. They control how runs
 are recorded, so strip them from untrusted inbound requests at the gateway.
 
@@ -189,8 +197,10 @@ commands above to confirm:
   project, and nowhere else.
 - The run tree has the expected structure, with no duplicate or orphaned runs.
 - `thread_id` and the chosen metadata appear on child runs, not only the root.
-  LangSmith does not propagate metadata or tags from parent to child runs, so
-  attach them explicitly to each child run that needs them.
+  By default the SDK copies a parent's tags and metadata onto runs nested
+  under it, and code that passes `inherit_parent_tags_and_metadata=False` to
+  `tracing_context` turns this off. Read the child runs rather than assuming
+  either way, and attach `thread_id` explicitly to any child run that lacks it.
 - Inputs, outputs, and metadata contain no secrets or data that should have
   been redacted.
 - Calls across services appear as one trace.
@@ -215,7 +225,6 @@ version. If MCP is unavailable, start from https://docs.langchain.com/llms.txt
 and https://reference.langchain.com/llms.txt.
 
 Before the first workspace command, check `langsmith --version` and
-`langsmith auth info`; do not call `langsmith auth token`. If a `langsmith`
-command or flag is unknown, the CLI is outdated: run `langsmith self-update`.
+`langsmith auth info`; do not call `langsmith auth token`. If a `langsmith` command or flag the skill names is missing from `langsmith --help`, the CLI is outdated: run `langsmith self-update`. If it prints a package-manager command (brew, pip, uv), run that instead of passing `--force`.
 Pin the workspace with `--workspace`, request `--format json` when parsing, and
 check each command's `--help` for current flags.

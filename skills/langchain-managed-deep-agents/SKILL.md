@@ -17,9 +17,9 @@ defines the agent (model and configuration, instructions, skills, tools, MCP
 connectors, middleware, and subagents) alongside opt-in managed capabilities
 such as sandboxes, browser use, durable memory, caller identity, channels,
 schedules, and Harbor evals, plus connections whose credentials live in your
-LangSmith workspace. The managed runtime compiles the agent, stores
-instructions, skills, and optional durable memory in Context Hub, and hosts the
-result on LangSmith Agent Server.
+LangSmith workspace and Tool Gateway tools your workspace already manages. The
+managed runtime compiles the agent, stores instructions, skills, and optional
+durable memory in Context Hub, and hosts the result on LangSmith Agent Server.
 
 ## When to use Managed Deep Agents
 
@@ -107,9 +107,12 @@ or TypeScript):
   "Managed Deep Agents project structure", "Develop locally with LangSmith
   Studio", "Deploy a Managed Deep Agent", "Managed Deep Agents CLI reference",
   "Move from Deep Agents to Managed Deep Agents", plus the specific capability
-  needed (such as tools, MCP connectors, web search, connections, middleware,
-  sandboxes, browser use, memory, identity, channels, schedules, subagents,
-  runtime, Context Hub, custom frontend, MCP endpoint, or evals).
+  needed (such as tools, MCP connectors, Tool Gateway tools, web search,
+  connections, middleware, sandboxes, browser use, memory, identity, channels,
+  schedules, subagents, runtime, Context Hub, custom frontend, MCP endpoint, or
+  evals). Before creating a connection for an MCP server, check whether the
+  workspace already serves those tools through Tool Gateway; the docs describe
+  declaring such a server without a connection.
 - **Official web docs (when MCP is unavailable):** Follow
   https://docs.langchain.com/llms.txt to the language-specific Build index,
   which lists every current Managed Deep Agents page and its Markdown URL:
