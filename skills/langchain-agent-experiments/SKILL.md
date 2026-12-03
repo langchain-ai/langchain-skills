@@ -350,6 +350,9 @@ If a `langsmith` command or flag the skill names is missing
 from `langsmith --help`, the CLI is outdated: run `langsmith self-update`. If
 it prints a package-manager command (brew, pip, uv), run that instead of
 passing `--force`.
+Pass `--skill langchain-agent-experiments` on each `langsmith`
+command so LangSmith can count usage by skill; if the CLI rejects it, run the
+command without it.
 Confirm the target workspace and pin it with
 `--workspace`. The SDK can read the CLI's saved profile, but environment
 variables and client arguments override it, so confirm the CLI and SDK target
