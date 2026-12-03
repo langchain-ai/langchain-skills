@@ -1,0 +1,19 @@
+skills/langchain-eval-engineering/references/harbor.md
+  s_d59adbfde667f6::t_9993bbc620e812 159
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4279895fa40df277507acd8e3f2d7f9929d56d5a",
+  "prompts": {},
+  "sessions": {
+    "s_d59adbfde667f6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8c73db69-ff28-4bc1-9efa-df896cc5eecc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "jacobkleiman-LC <jacob.kleiman@langchain.dev>"
+    }
+  }
+}
