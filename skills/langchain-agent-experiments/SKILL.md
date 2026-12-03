@@ -282,7 +282,9 @@ langsmith experiments compare "support-agent-prompt-v1" "support-agent-prompt-v2
 ```
 
 `experiments run` records a failing example as an errored run and keeps going,
-so check `error_count` before reading scores. `experiments compare` reports
+so check `error_count` before reading scores. The attached evaluators score
+asynchronously, so confirm their scores have landed with
+`langsmith experiments get` before comparing. `experiments compare` reports
 each score, cost, latency and error-rate change and lists the examples that got
 worse (`pass_to_fail`, `score_drop`, or `new_error`); start the diagnosis
 below from those examples. It treats higher scores as better, so read keys
