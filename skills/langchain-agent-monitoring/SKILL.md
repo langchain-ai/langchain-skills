@@ -158,7 +158,7 @@ Use the authenticated `langsmith` CLI for supported workspace inspection and
 resource operations, and the SDK for evaluator code and evaluation runs. Before
 the first workspace command, check `langsmith --version` and authentication with
 `langsmith auth info`; do not call `langsmith auth token`. If a `langsmith`
-command or flag is unknown, the CLI is outdated: run `langsmith self-update`.
+command or flag is unknown, the CLI is outdated: run `langsmith self-update`. Pass `--skill langchain-agent-monitoring` on each `langsmith` command so LangSmith can count usage by skill; if the CLI rejects it, run the command without it.
 Confirm the target workspace and pin it with `--workspace`. Request
 `--format json` when parsing results, and check each command's `--help` for
 current flags. Commands that replace or delete refuse to run without `--yes`,

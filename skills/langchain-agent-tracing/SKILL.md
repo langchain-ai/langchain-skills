@@ -216,6 +216,6 @@ and https://reference.langchain.com/llms.txt.
 
 Before the first workspace command, check `langsmith --version` and
 `langsmith auth info`; do not call `langsmith auth token`. If a `langsmith`
-command or flag is unknown, the CLI is outdated: run `langsmith self-update`.
+command or flag is unknown, the CLI is outdated: run `langsmith self-update`. Pass `--skill langchain-agent-tracing` on each `langsmith` command so LangSmith can count usage by skill; if the CLI rejects it, run the command without it.
 Pin the workspace with `--workspace`, request `--format json` when parsing, and
 check each command's `--help` for current flags.
