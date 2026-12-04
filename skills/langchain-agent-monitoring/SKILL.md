@@ -53,9 +53,11 @@ to the application and are observable in its traces.
   `thread_id`, then inspect feedback on the latest root run after the thread
   goes idle. Check current docs or API schema for the payload shape.
 - **Run-level code evaluator:** Check `langsmith evaluators upload --help` and
-  upload a tested evaluator function with its file, `--function`, `--name`, and
-  `--project-id`. Use current docs or the SDK when the needed behavior exceeds
-  the CLI's options.
+  upload a tested evaluator file with `--name` and `--project-id`. The file is
+  sent as is and must define the entry point itself: `perform_eval(run,
+  example=None)` in Python, since an online evaluator receives only the run, or
+  `performEval` in JavaScript. `--function` is deprecated from CLI 0.6.0. Use
+  current docs or the SDK when the needed behavior exceeds the CLI's options.
 
 ## Cover more traffic with a decision model
 
@@ -113,9 +115,10 @@ account for its uncertainty.
 - **Monitor and respond:** Chart confirmed case counts or rates over time and
   alert on that feedback key. Prefer counts for sparse traffic and rates when
   volume supports them; check historical behavior before choosing a threshold.
-- **Enrich Engine:** If using Engine, let evaluation feedback on traces inform
-  issue discovery. Keep feedback keys and comments clear so the resulting issue
-  evidence is interpretable.
+- **Enrich Engine:** If using Engine, it reads feedback from online evaluators
+  and annotation queues on its own and lists the feedback keys it cites on each
+  recommendation. Keep feedback keys and comments clear so that evidence is
+  interpretable. A feedback key can also be the metric of an Engine goal.
 
 ## Diagnose a production problem and confirm the fix
 
