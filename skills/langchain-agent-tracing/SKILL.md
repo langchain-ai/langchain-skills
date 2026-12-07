@@ -88,6 +88,17 @@ Start from what the application already uses:
 - **Custom Python or TypeScript code:** wrap meaningful units of work with
   `traceable` and use the SDK's provider client wrappers so model calls nest
   under them.
+- **An MCP server you run:** wrap the server with the SDK's MCP integration, or
+  patch the process once at startup, so each tool call becomes a `tool` run
+  without changing the agents that call it. Check the "Trace your MCP server"
+  guide for supported MCP SDK versions. A stdio client passes only a few
+  default variables to the server process it starts, so pass the `LANGSMITH_*`
+  variables through or the server does not trace. For an MCP library the
+  integration does not support, put each tool's work in a `traceable` function
+  with `run_type="tool"` and call it from the handler; `traceable` on the
+  handler itself adds a `config` parameter to the tool's input schema. To trace
+  calls to an MCP server you do not own, register `langsmith mcp proxy` (CLI
+  0.6.0 or later) in its place.
 - **An existing OpenTelemetry pipeline or another language:** export to
   LangSmith's OTLP endpoint with the agent ID and environment headers, or use
   the SDK's OpenTelemetry support.
@@ -138,6 +149,10 @@ Choose the narrowest control that meets the requirement:
   `LANGSMITH_HIDE_OUTPUTS`) when nothing may be stored.
 - Use the SDK's anonymizer or input/output processors to redact known
   patterns while keeping the rest of the trace.
+- For credentials, use the SDK's built-in secret preset, and in Python mark
+  known credentials with `LangSmithSecret`. Building a new string from a marked
+  value, such as `f"Bearer {key}"`, drops the marker, so wrap the finished
+  value; masking does not reach inside Pydantic models.
 - Redact per request with replica updates when only some tenants need it;
   follow the docs' caveat about setting the replica destination explicitly, or
   the redaction can be dropped.
@@ -155,12 +170,22 @@ whole request appears as one trace. The caller sends the current run's headers
 continues the trace from them through the SDK's tracing context or its tracing
 middleware. Calls into a deployed Agent Server have their own guide.
 
+Between an MCP client and an MCP server that you both run, turn on the MCP
+integration's distributed tracing on both sides instead of passing headers by
+hand: the client sends its trace context in the request's `_meta`, and the
+server's tool run nests under the client's. That context carries the client's
+project, tags, and metadata, so enable it on a client only for servers you
+own, and on a server only when you own its clients.
+
 Only accept these headers from trusted internal services. They control how runs
 are recorded, so strip them from untrusted inbound requests at the gateway.
 
 With OpenTelemetry, every ancestor span must also reach LangSmith. A child whose
 parent is exported elsewhere or sampled out is dropped without an error, even
-though the export call succeeds.
+though the export call succeeds. When the parent is intentionally not sent to
+LangSmith, set the boolean attribute `langsmith.is_root` to `true` on the
+topmost span that is sent, and only on that span: a span marked as root whose
+ancestors also reach LangSmith splits the trace.
 
 ## Find traces after they land
 
@@ -207,7 +232,8 @@ rate or tracing context disabled it, before changing code.
 Use `langchain-docs` → `search_docs_by_lang_chain` and
 `query_docs_filesystem_docs_by_lang_chain` for current setup. Useful searches:
 "log traces to an agent", "LangSmith integrations", "trace with OpenTelemetry",
-"distributed tracing", "conditional tracing", "sample traces", "threads", and
+"distributed tracing", "conditional tracing", "sample traces", "threads",
+"trace your MCP server", "redact secrets from traces", and
 "prevent logging of sensitive data". Use `langchain-reference` → `search_api`,
 then `get_symbol`, for exact signatures of `traceable`, `tracing_context`,
 wrappers, and client options, and reconcile them with the installed SDK
