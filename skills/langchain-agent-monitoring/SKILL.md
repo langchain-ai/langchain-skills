@@ -85,7 +85,7 @@ some first-pass false positives can increase coverage while limiting expensive
 judging to a smaller slice.
 
 Decision-model evaluators can be created in the LangSmith UI, with the REST
-API or SDKs, or with `langsmith evaluators create-decision-model` in the
+API, or with `langsmith evaluators create-decision-model` in the
 `langsmith` CLI. To create the decision model, the gated judge, and an insight on
 confirmed cases with the CLI, follow [Chained eval CLI setup](references/chained-eval-cli-setup.md).
 
