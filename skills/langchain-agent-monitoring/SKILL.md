@@ -84,8 +84,11 @@ judge reading only the last turn can disagree for the wrong reason. Accepting
 some first-pass false positives can increase coverage while limiting expensive
 judging to a smaller slice.
 
-To create the decision model, the gated judge, and an insight on confirmed
-cases with the CLI, follow [Chained eval CLI setup](references/chained-eval-cli-setup.md).
+The decision-model docs page says these evaluators can be created only in the
+LangSmith UI, but released `langsmith` CLI versions include
+`langsmith evaluators create-decision-model`, and the API can create one in a
+single call. To create the decision model, the gated judge, and an insight on
+confirmed cases with the CLI, follow [Chained eval CLI setup](references/chained-eval-cli-setup.md).
 
 Treat judge verdicts as fallible estimates, not ground truth. Spot-check flagged
 cases with human review and sample below-threshold traffic to find misses. Before

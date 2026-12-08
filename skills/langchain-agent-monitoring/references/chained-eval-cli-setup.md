@@ -127,7 +127,7 @@ langsmith api runs/rules -X POST --body @judge-body.json --workspace $WS | jq '{
 - The verdict key `perceived_error_reasoning` must differ from the stage-1 key.
 - `{{input}}` and `{{output}}` are the gated run's own input and output: the thread's latest root run, where the stage-1 score lands. This judge is a run-level rule, so unlike a thread-level evaluator it doesn't assemble messages across the thread's traces. It sees the whole conversation only if that run's input or output carries the full history (agents that return full message state do); otherwise it sees only the last turn.
 - `is_tracing_disabled: true` keeps judge traces out of your trace volume.
-- `structured.model` is the saved config's model settings, which name the secret but don't contain it. Passing `playground_settings_id` instead is rejected with `400 Evaluator has no model configured`.
+- `structured.model` is the saved config's model settings, which name the secret but don't contain it. The API also accepts an optional `playground_settings_id` on a structured evaluator. Either way, saving a prompt that has no model or no output schema is rejected with a 400 error.
 
 **Why `langsmith api`:** `langsmith evaluators create-llm --trace-filter …` sends the gate as `trace_filter` (the root-run filter), with no run-level `filter`. A rule with only a trace filter matches every run in a flagged trace, so the judge could run once per step instead of once per flagged run. `create-llm` also has no option to turn off evaluator tracing. Its `--model-config` flag takes the same `judge-model.json` if you use it anyway.
 
