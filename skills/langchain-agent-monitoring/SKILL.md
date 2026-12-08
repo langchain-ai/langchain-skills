@@ -53,9 +53,12 @@ to the application and are observable in its traces.
   `thread_id`, then inspect feedback on the latest root run after the thread
   goes idle. Check current docs or API schema for the payload shape.
 - **Run-level code evaluator:** Check `langsmith evaluators upload --help` and
-  upload a tested evaluator function with its file, `--function`, `--name`, and
-  `--project-id`. Use current docs or the SDK when the needed behavior exceeds
-  the CLI's options.
+  upload a tested evaluator file with `--name` and `--project-id`. From CLI
+  0.6.0 the whole file is uploaded, so imports and helpers are kept, and it
+  must define `perform_eval` (Python) or `performEval` (JavaScript or
+  TypeScript). `--advanced` creates an advanced code evaluator that runs in a
+  sandbox; its file defines `evaluate(ctx)` instead. Use current docs or the
+  SDK when the needed behavior exceeds the CLI's options.
 
 ## Cover more traffic with a decision model
 
@@ -81,13 +84,19 @@ judge reading only the last turn can disagree for the wrong reason. Accepting
 some first-pass false positives can increase coverage while limiting expensive
 judging to a smaller slice.
 
-To create the decision model, the gated judge, and an Insights job on confirmed
+To create the decision model, the gated judge, and an insight on confirmed
 cases with the CLI, follow [Chained eval CLI setup](references/chained-eval-cli-setup.md).
 
 Treat judge verdicts as fallible estimates, not ground truth. Spot-check flagged
-cases with human review and sample below-threshold traffic to find misses. When
-chaining, use the judge's confirmed verdict for downstream triage or alerts;
-retain the first-pass score as context.
+cases with human review and sample below-threshold traffic to find misses. Before
+an online LLM judge's verdicts drive alerts or triage, align it with LangSmith's
+Align Evaluator flow, which works for evaluators on an agent environment as
+well as on datasets. Send a diverse, balanced sample of the environment's runs
+to the evaluator's annotation queue, have reviewers label them, then revise the
+judge prompt until its scores agree with the labels well enough for the
+decision they drive. `langchain-agent-experiments` covers the same loop for
+offline judges. When chaining, use the judge's confirmed verdict for downstream
+triage or alerts; retain the first-pass score as context.
 
 ## Validate the operating chain
 
@@ -103,9 +112,14 @@ decision model, filter those workflows on the judge's verdict key so first-pass
 false positives do not drive them. Without a judge, use the primary score and
 account for its uncertainty.
 
-- **Find recurring failure modes:** Create an insight whose run filters select
-  the confirmed cases, or add a Boolean filter attribute that describes the
-  failure. Keep each insight focused on one behavior.
+- **Find recurring failure modes:** Create an insight whose run filter selects
+  the flagged cases on that feedback key, as in the
+  [CLI setup](references/chained-eval-cli-setup.md). To narrow further by a
+  property no evaluator scores, add a Boolean attribute with **Filter**
+  selected. An insight without a filter categorizes all traffic, which answers
+  a broader question than why the flagged cases failed. The breakdown table
+  shows feedback scores per category. Keep each insight focused on one
+  behavior.
 - **Send cases to people:** Create an automation rule that adds runs with the
   confirmed feedback to an annotation queue with a review rubric. Use a Custom
   App when reviewers need a tailored view of the trace, judge explanation, and
@@ -157,8 +171,11 @@ https://docs.langchain.com/llms.txt and https://reference.langchain.com/llms.txt
 Use the authenticated `langsmith` CLI for supported workspace inspection and
 resource operations, and the SDK for evaluator code and evaluation runs. Before
 the first workspace command, check `langsmith --version` and authentication with
-`langsmith auth info`; do not call `langsmith auth token`. If a `langsmith`
-command or flag is unknown, the CLI is outdated: run `langsmith self-update`.
+`langsmith auth info`; do not call `langsmith auth token`.
+If a `langsmith` command or flag the skill names is missing
+from `langsmith --help`, the CLI is outdated: run `langsmith self-update`. If
+it prints a package-manager command (brew, pip, uv), run that instead of
+passing `--force`.
 Confirm the target workspace and pin it with `--workspace`. Request
 `--format json` when parsing results, and check each command's `--help` for
 current flags. Commands that replace or delete refuse to run without `--yes`,

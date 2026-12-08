@@ -5,11 +5,14 @@
 - [Task layout](#task-layout)
 - [Audit package completeness before running](#audit-package-completeness-before-running)
 - [Run contract](#run-contract)
+- [Run with LangSmith](#run-with-langsmith)
 
 Use the project's pinned or supported Harbor version. Otherwise, use the
 installed supported version and record it. Upgrade only with user approval and
 a stated compatibility reason. Use that CLI's help as the command contract.
-Use Docker locally unless the Task requires another supported Environment.
+Use Docker locally unless the Task requires another supported Environment or
+the user chooses LangSmith sandboxes (see
+[Run with LangSmith](#run-with-langsmith)).
 
 ## Task layout
 
@@ -31,6 +34,15 @@ evals/<suite>/tasks/<task-id>/
 └── solution/
     └── solve.sh            # optional reference path
 ```
+
+In a Managed Deep Agents project, put the same files in `evals/<task-id>/`
+instead. `mda evals init` treats each direct child of `evals/` that has an
+instruction and tests as a Task. It keeps the Harbor job settings (datasets,
+attempts, concurrency, environment settings and agent environment variables)
+in the user-owned `evals/harbor-job.json`. Run Tasks with the command its
+handoff generated, which loads the MDA adapter and the LangSmith plugin. Job
+results go under `.mda/evals/jobs`, and files under `.mda/evals/` are
+generated, so don't edit them.
 
 The files have these contracts:
 
@@ -131,3 +143,35 @@ For multi-turn runs, also prove that the first Harness input equals
 session was reused, future messages were not preloaded, and no model call
 occurred after termination. See the multi-turn reference for implementation
 details.
+
+## Run with LangSmith
+
+LangSmith integrates with Harbor at three points, all installed with the
+`harbor[langsmith]` extra. Use them when the user wants results or execution in
+LangSmith. Read the "Harbor integrations" docs page and `harbor run --help` for
+current flags and settings.
+
+- **Record results (`--plugin langsmith`):** records each job as a LangSmith
+  experiment on a dataset synced from the Tasks. Each Verifier reward key
+  becomes a feedback score, a trial that raised gets `harbor_error` feedback,
+  and each trial run carries token counts and cost. It works with any Harness,
+  but the experiment includes the agent's own trace only when the Harness
+  traces to LangSmith. It needs `LANGSMITH_API_KEY`.
+  Confirm the target workspace and endpoint before the run.
+- **Run LangGraph or Deep Agents code (`--agent langgraph`):** installs the
+  project from its `langgraph.json` inside each trial container and runs the
+  named graph. `--model` has no default and must be a `provider:model` value
+  that an installed `langchain-*` package can resolve.
+- **Run trials on LangSmith sandboxes (`--env langsmith`):** gives each trial
+  its own LangSmith sandbox, booted from the Task's image, an existing
+  snapshot, or `environment/Dockerfile`. The package audit applies to this
+  Environment too.
+
+Harbor forwards `LANGSMITH_PROJECT` into the trial but not the variables that
+address traces to a LangSmith agent. To send standalone Harness traces to an
+agent environment, set `LANGSMITH_PROJECT` to that environment's
+`tracer_session_name` (see `langchain-agent-tracing`).
+
+Recorded results still follow the run contract: treat `harbor_error` and other
+infrastructure failures as invalid runs, not agent failures, before you compare
+experiments.
