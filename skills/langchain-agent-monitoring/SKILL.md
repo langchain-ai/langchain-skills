@@ -30,7 +30,12 @@ Common production checks include:
 
 - **Perceived error:** Did a later user turn indicate that the assistant made a
   mistake? Distinguish this from a neutral follow-up or a new requirement.
-  Confirmed cases can guide bug triage.
+  Confirmed cases can guide bug triage. On US LangSmith Cloud, check whether
+  the LangChain-managed Perceived Error (Tuned) evaluator fits before writing
+  your own. An organization admin must enable Tuned Evaluators, it scores only
+  threads with at least two traces, and it sends conversations to
+  LangChain-managed models in the US, so clear it under the same data-sharing
+  check as any other evaluator provider.
 - **Unsupported capability:** Did the user ask for something the application
   cannot support? Distinguish a product gap from a temporary tool failure or
   missing information. Confirmed patterns can guide feature planning.
@@ -49,7 +54,10 @@ to the application and are observable in its traces.
   with the project's `session_id`,
   `group_by: thread_id`, and a structured LLM evaluator. Map the conversation
   variable to `human_ai_pairs` or `all_messages`; run `output` left the judge
-  without conversation content in a thread trial. Confirm root runs share a
+  without conversation content in a thread trial. When the judge must see tool
+  calls and their results, map `trajectory` instead where the deployment
+  supports it; the other variables are built from root runs and omit child-run
+  tool calls. Confirm root runs share a
   `thread_id`, then inspect feedback on the latest root run after the thread
   goes idle. Check current docs or API schema for the payload shape.
 - **Run-level code evaluator:** Check `langsmith evaluators upload --help` and
@@ -132,6 +140,22 @@ group as new or already failing, and lists evidence traces and the next
 commands to run. Follow those commands to read the evidence before proposing a
 cause. Failure counts are lower bounds on busy projects; the report says when
 its sample was cut off.
+
+Before shipping a fix, replay the failing production inputs against the
+changed app with `langsmith replay` (CLI 0.7.0 or later). It takes the evidence
+traces of an `investigate` finding for the same window, or explicit
+`--trace-ids`, and runs your command once per trace with the trace's root
+inputs as JSON on stdin:
+
+```bash
+langsmith replay --project my-app --finding 1 --dry-run
+langsmith replay --project my-app --finding 1 -- python replay.py
+```
+
+Replays run the app for real, so list the cases with `--dry-run` and confirm
+side effects with the user first. Replayed runs are traced only when you pass
+`--trace-project`. Report the verdict as given: a case that `fails_differently`
+is not fixed, and an overall `partially_fixed` is not fixed.
 
 After a fix ships, check that the targeted failures stopped:
 
