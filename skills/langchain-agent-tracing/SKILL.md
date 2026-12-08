@@ -67,7 +67,8 @@ secrets often differ.
 Compare the application's settings with what the CLI will query:
 `langsmith auth info --format json` reports the CLI's `api_url` and, when a
 profile or `LANGSMITH_WORKSPACE_ID` sets one, its `workspace_id`. If they differ from the application's endpoint or workspace,
-pass `--api-url` and `--workspace` explicitly; otherwise verification searches
+pass the global `--api-url` and `--workspace` flags explicitly (`--format`,
+`--api-url`, and `--workspace` are listed under "Global Flags" in `--help`); otherwise verification searches
 the wrong place and a correctly sent trace looks missing.
 
 ## Choose the instrumentation layer
