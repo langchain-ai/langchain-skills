@@ -350,10 +350,14 @@ If a `langsmith` command or flag the skill names is missing
 from `langsmith --help`, the CLI is outdated: run `langsmith self-update`. If
 it prints a package-manager command (brew, pip, uv), run that instead of
 passing `--force`.
+Pass `--skill langchain-agent-experiments` on each `langsmith`
+command so LangSmith can count usage by skill; if the CLI rejects it, run the
+command without it.
 Confirm the target workspace and pin it with
 `--workspace`. The SDK can read the CLI's saved profile, but environment
 variables and client arguments override it, so confirm the CLI and SDK target
 the same endpoint and workspace. Request `--format json` when parsing results,
 and check each command's `--help` for current flags. Commands that replace or
-delete refuse to run without `--yes`, because an agent has no terminal to
-answer their prompt. Confirm the change with the user first, then pass `--yes`.
+delete ask for confirmation in a terminal; without one they need `--yes`
+(before v1.0.0 some still run with a deprecation warning). Confirm the change
+with the user first, then pass `--yes`.
