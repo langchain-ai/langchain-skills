@@ -358,5 +358,6 @@ Confirm the target workspace and pin it with
 variables and client arguments override it, so confirm the CLI and SDK target
 the same endpoint and workspace. Request `--format json` when parsing results,
 and check each command's `--help` for current flags. Commands that replace or
-delete refuse to run without `--yes`, because an agent has no terminal to
-answer their prompt. Confirm the change with the user first, then pass `--yes`.
+delete ask for confirmation in a terminal; without one they need `--yes`
+(before v1.0.0 some still run with a deprecation warning). Confirm the change
+with the user first, then pass `--yes`.
