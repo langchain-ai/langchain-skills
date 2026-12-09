@@ -123,7 +123,9 @@ or TypeScript):
   `https://docs.langchain.com/langsmith/<lang>/managed-agents-<page>.md`
   (where `<lang>` is `python` or `javascript`; start with `overview`,
   `quickstart`, `project-structure`, `local-development`, `deploy`, `cli`, or
-  `migrate`).
+  `migrate`). The docs also link language-neutral
+  `https://docs.langchain.com/langsmith/managed-agents-<page>.md` URLs, such as
+  the quickstart; these redirect to the Python page.
 - **Underlying library APIs:** When writing custom tools, middleware,
   subagents, or client code against Deep Agents, LangChain, LangGraph, or
   LangSmith SDKs, use `langchain-reference` → `search_api`, then `get_symbol`
