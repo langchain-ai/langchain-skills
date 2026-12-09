@@ -120,7 +120,7 @@ or TypeScript):
   - TypeScript: https://docs.langchain.com/_llms/agent-runtime/build/type-script.txt
 
   Language-specific Markdown pages follow
-  `https://docs.langchain.com/langsmith/<lang>/managed-deep-agents-<page>.md`
+  `https://docs.langchain.com/langsmith/<lang>/managed-agents-<page>.md`
   (where `<lang>` is `python` or `javascript`; start with `overview`,
   `quickstart`, `project-structure`, `local-development`, `deploy`, `cli`, or
   `migrate`).
