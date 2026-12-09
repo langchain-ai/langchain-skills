@@ -119,13 +119,13 @@ or TypeScript):
   - Python: https://docs.langchain.com/_llms/agent-runtime/build/python.txt
   - TypeScript: https://docs.langchain.com/_llms/agent-runtime/build/type-script.txt
 
-  Language-specific Markdown pages follow
+  Markdown pages follow
+  `https://docs.langchain.com/langsmith/managed-agents-<page>.md` (start with
+  `overview`, `quickstart`, `project-structure`, `local-development`, `deploy`,
+  `cli`, or `migrate`). Language-specific versions follow
   `https://docs.langchain.com/langsmith/<lang>/managed-agents-<page>.md`
-  (where `<lang>` is `python` or `javascript`; start with `overview`,
-  `quickstart`, `project-structure`, `local-development`, `deploy`, `cli`, or
-  `migrate`). The docs also link language-neutral
-  `https://docs.langchain.com/langsmith/managed-agents-<page>.md` URLs, such as
-  the quickstart; these redirect to the Python page.
+  (where `<lang>` is `python` or `javascript`); the migration guide links these
+  directly.
 - **Underlying library APIs:** When writing custom tools, middleware,
   subagents, or client code against Deep Agents, LangChain, LangGraph, or
   LangSmith SDKs, use `langchain-reference` → `search_api`, then `get_symbol`
