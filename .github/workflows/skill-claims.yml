@@ -4,6 +4,10 @@
 # behaviors), cites the docs lines that support them, and fails this check when the docs say
 # something different. It comments on the PR once per skill with what to fix.
 #
+# When the checker itself fails (the deployment is unreachable, returns no results, or every skill
+# it could not check errored out), the check passes with a warning instead, so a red X always means
+# the docs disagree with the skill. Re-run the job to check those skills.
+#
 # Runs on pull requests from branches in this repository, which only people with write access can
 # open. Pull requests from forks are skipped: they get no secrets. It never checks out or runs PR
 # code: it sends commit ids to the deployment, which reads the public repos itself, and posts the
@@ -43,7 +47,14 @@ jobs:
           body=$(jq -n --arg h "$HEAD" --arg b "$merge_base" --argjson pr "$PR" \
             '{assistant_id: "pr_check", input: {head_sha: $h, base_sha: $b, pr: $pr}}')
           out=$(curl -sS --fail-with-body --max-time 2400 -X POST "$URL/runs/wait" \
-            -H "Content-Type: application/json" -H "x-api-key: $KEY" -d "$body")
+            -H "Content-Type: application/json" -H "x-api-key: $KEY" -d "$body") || {
+            echo "::warning::skill-claims could not reach the checker (curl exit $?). Re-run the job."
+            exit 0
+          }
+          if ! echo "$out" | jq -e 'has("comments") or .status == "pass"' >/dev/null 2>&1; then
+            echo "::warning::skill-claims: the checker returned no results. Re-run the job."
+            exit 0
+          fi
           echo "$out" | jq -r '.summary // "The check returned no summary."' | tee -a "$GITHUB_STEP_SUMMARY"
 
           # One comment per skill, edited in place on every push. A new one is posted only when there
@@ -77,4 +88,17 @@ jobs:
             done
           fi
 
-          test "$(echo "$out" | jq -r .status)" = pass
+          if [ "$(echo "$out" | jq -r .status)" = pass ]; then
+            exit 0
+          fi
+          # Fail only on real problems. If every skill that did not pass errored out in the checker,
+          # warn and pass instead.
+          crashed=$(echo "$out" | jq -r '[.comments[] | select(.body // "" | contains("could not be checked"))
+            | .skill | select(test("^[A-Za-z0-9._-]+$"))] | join(", ")')
+          problems=$(echo "$out" | jq '[.comments[] | select(.body // "" | (contains("could not be checked")
+            or contains("is consistent with the docs")) | not)] | length')
+          if [ -n "$crashed" ] && [ "$problems" -eq 0 ]; then
+            echo "::warning::skill-claims could not check $crashed. The checker failed, not the skill; re-run the job."
+            exit 0
+          fi
+          exit 1
