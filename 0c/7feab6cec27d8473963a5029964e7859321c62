@@ -1,0 +1,20 @@
+.claude-plugin/plugin.json
+  h_fe5ed23bcee8dc 4
+.codex-plugin/plugin.json
+  h_fe5ed23bcee8dc 3
+plugin.json
+  h_fe5ed23bcee8dc 4
+pyproject.toml
+  h_fe5ed23bcee8dc 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0c7feab6cec27d8473963a5029964e7859321c62",
+  "prompts": {},
+  "humans": {
+    "h_fe5ed23bcee8dc": {
+      "author": "jacobkleiman-LC <jacob.kleiman@langchain.dev>"
+    }
+  }
+}
