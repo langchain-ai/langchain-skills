@@ -210,10 +210,16 @@ the dataset when it should become the shared bar for every experiment. Do not
 run the same evaluator in both places under the same feedback key.
 
 ```bash
-langsmith evaluators upload my_evaluators.py --function exact_trajectory \
+# my_evaluators.py defines perform_eval(run, example)
+langsmith evaluators upload my_evaluators.py \
   --name "Exact trajectory" --dataset "support-agent-regression"
 langsmith evaluators rule list --dataset "support-agent-regression" --format json
 ```
+
+From CLI v0.6.0, `upload` sends the whole file unchanged, so imports and
+helpers are kept, and the file must define `perform_eval` (Python) or
+`performEval` (JavaScript or TypeScript). `--function` is deprecated and will
+be removed in v1.0.0; only older CLIs need it.
 
 `langsmith evaluators create-llm` needs a server-supported serialized
 `--model-config`; take it from a working evaluator or the LangSmith UI rather
