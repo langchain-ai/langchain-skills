@@ -3,11 +3,21 @@
   "mcpServers": {
     "langchain-docs": {
       "type": "streamable-http",
-      "url": "https://docs.langchain.com/mcp"
+      "url": "https://docs.langchain.com/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": { "type": "none" }
+        }
+      }
     },
     "langchain-reference": {
       "type": "streamable-http",
-      "url": "https://reference.langchain.com/mcp"
+      "url": "https://reference.langchain.com/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": { "type": "none" }
+        }
+      }
     }
   }
 }

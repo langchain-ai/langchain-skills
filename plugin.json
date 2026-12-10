@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "langchain-skills",
-  "version": "0.5.2",
+  "version": "0.5.5",
   "description": "Skills for LangChain application development, LangSmith workflows, and Harbor evaluation, with current documentation MCP access",
   "author": {
     "name": "LangChain",
@@ -10,5 +10,85 @@
   "homepage": "https://github.com/langchain-ai/langchain-skills",
   "repository": "https://github.com/langchain-ai/langchain-skills",
   "license": "MIT",
-  "keywords": ["langchain", "langgraph", "deep-agents", "ai-agents", "rag"]
+  "keywords": ["langchain", "langgraph", "deep-agents", "ai-agents", "rag"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "LangChain Skills",
+        "shortDescription": "Build and evaluate agents",
+        "longDescription": "Skills for building with Deep Agents, LangGraph, and LangChain; working with LangSmith traces, evaluations, and feedback; and engineering Harbor benchmarks, bundled with the official LangChain documentation MCP.",
+        "developerName": "LangChain",
+        "category": "Developer Tools",
+        "capabilities": ["Read"],
+        "defaultPrompt": [
+          "Help me build an agent with the LangChain ecosystem.",
+          "Add LangSmith tracing to this agent.",
+          "Set up evals for this agent."
+        ],
+        "websiteURL": "https://docs.langchain.com",
+        "supportURL": "https://github.com/langchain-ai/langchain-skills/issues",
+        "privacyPolicyURL": "https://www.langchain.com/privacy-policy",
+        "termsOfServiceURL": "https://www.langchain.com/terms-of-service",
+        "brandColor": "#030710",
+        "brandColorDark": "#7FC8FF",
+        "logo": "./assets/icon.png",
+        "composerIcon": "./assets/icon.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Find setup steps for LangSmith tracing",
+              "prompt": "How do I add LangSmith tracing to a LangChain agent?",
+              "tools_triggered": "search_docs_by_lang_chain",
+              "expected_behavior": "Searches the LangChain docs and explains the tracing setup (environment variables and code), with links to the docs pages it used."
+            },
+            {
+              "description": "Compare two LangChain frameworks",
+              "prompt": "What's the difference between LangGraph and Deep Agents?",
+              "tools_triggered": "search_docs_by_lang_chain",
+              "expected_behavior": "Searches the docs for both frameworks and summarizes when to use each, with links to the docs pages it used."
+            },
+            {
+              "description": "Get a code example from the docs",
+              "prompt": "Show me how to define a custom tool in LangChain Python.",
+              "tools_triggered": "search_docs_by_lang_chain, query_docs_filesystem_docs_by_lang_chain",
+              "expected_behavior": "Finds the tools guide, reads the relevant page, and returns a Python example of defining a custom tool taken from the docs."
+            },
+            {
+              "description": "Find evaluation instructions",
+              "prompt": "How do I run an evaluation on a dataset in LangSmith?",
+              "tools_triggered": "search_docs_by_lang_chain",
+              "expected_behavior": "Searches the docs and explains how to run an evaluation over a LangSmith dataset, with links to the docs pages it used."
+            },
+            {
+              "description": "List docs pages on a topic",
+              "prompt": "Which pages in the LangChain docs cover human-in-the-loop?",
+              "tools_triggered": "query_docs_filesystem_docs_by_lang_chain",
+              "expected_behavior": "Searches the docs filesystem and lists the pages that cover human-in-the-loop, with their paths or links."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Unrelated question. The plugin covers LangChain documentation only, so no docs tool should run.",
+              "prompt": "What's the weather in Paris today?"
+            },
+            {
+              "description": "General coding task with no LangChain context. The assistant writes the code itself without calling a docs tool.",
+              "prompt": "Write a Python function that reverses a string."
+            },
+            {
+              "description": "Personal content the plugin can't access. No docs tool should run; the assistant works only with the text the user provides.",
+              "prompt": "Summarize this email for me: Hi team, the offsite moves to Thursday. Please confirm by Monday."
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "This plugin does not sell products or process payments."
+      },
+      "publication": {
+        "release_notes": "First public release of LangChain Skills: skills for building, tracing, and evaluating agents with LangChain, LangGraph, Deep Agents, and LangSmith, with the LangChain documentation MCP."
+      }
+    }
+  }
 }

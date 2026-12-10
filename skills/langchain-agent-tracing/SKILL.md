@@ -229,5 +229,8 @@ If a `langsmith` command or flag the skill names is missing
 from `langsmith --help`, the CLI is outdated: run `langsmith self-update`. If
 it prints a package-manager command (brew, pip, uv), run that instead of
 passing `--force`.
+Pass `--skill langchain-agent-tracing` on each `langsmith`
+command so LangSmith can count usage by skill; if the CLI rejects it, run the
+command without it.
 Pin the workspace with `--workspace`, request `--format json` when parsing, and
 check each command's `--help` for current flags.
