@@ -46,13 +46,13 @@
             {
               "description": "Compare two LangChain frameworks",
               "prompt": "What's the difference between LangGraph and Deep Agents?",
-              "tools_triggered": "search_docs_by_lang_chain",
-              "expected_behavior": "Searches the docs for both frameworks and summarizes when to use each, with links to the docs pages it used."
+              "tools_triggered": "query_docs_filesystem_docs_by_lang_chain",
+              "expected_behavior": "Reads the docs pages for both frameworks and summarizes when to use each, with links to the docs pages it used."
             },
             {
               "description": "Get a code example from the docs",
               "prompt": "Show me how to define a custom tool in LangChain Python.",
-              "tools_triggered": "search_docs_by_lang_chain, query_docs_filesystem_docs_by_lang_chain",
+              "tools_triggered": "query_docs_filesystem_docs_by_lang_chain",
               "expected_behavior": "Finds the tools guide, reads the relevant page, and returns a Python example of defining a custom tool taken from the docs."
             },
             {
