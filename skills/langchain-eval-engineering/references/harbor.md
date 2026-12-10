@@ -35,7 +35,7 @@ evals/<suite>/tasks/<task-id>/
     └── solve.sh            # optional reference path
 ```
 
-In a Managed Deep Agents project, put the same files in `evals/<task-id>/`
+In a Managed Agents project, put the same files in `evals/<task-id>/`
 instead. `mda evals init` treats each direct child of `evals/` that has an
 instruction and tests as a Task. It keeps the Harbor job settings (datasets,
 attempts, concurrency, environment settings and agent environment variables)
