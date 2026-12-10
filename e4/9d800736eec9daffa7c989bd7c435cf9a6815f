@@ -1,0 +1,25 @@
+.claude-plugin/plugin.json
+  s_66139340a972f6::t_95717b39bd8415 4
+.codex-plugin/plugin.json
+  s_66139340a972f6::t_38ed59c5803ef0 3
+plugin.json
+  s_66139340a972f6::t_bba93fd4e9b8b5 4
+pyproject.toml
+  s_66139340a972f6::t_daec545e710ef5 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e49d800736eec9daffa7c989bd7c435cf9a6815f",
+  "prompts": {},
+  "sessions": {
+    "s_66139340a972f6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4c01b249-618b-41bb-9ddf-f73bf8cd054f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "jacobkleiman-LC <jacob.kleiman@langchain.dev>"
+    }
+  }
+}
