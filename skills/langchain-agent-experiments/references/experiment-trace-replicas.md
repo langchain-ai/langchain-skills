@@ -81,6 +81,11 @@ service does not need to know it. The service-project copy is rerooted at the
 agent's root run, because its parent exists only in the experiment project.
 Requests without trace headers are unaffected.
 
+In an agent-based workspace the service has no `LANGSMITH_PROJECT`. Set the
+service replica's `project_name` to its agent environment's
+`tracer_session_name`, or give the replica the environment's agent `address`
+instead of a `project_name`.
+
 ## Verify
 
 1. Run the experiment on one example.
