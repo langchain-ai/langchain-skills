@@ -1,12 +1,14 @@
 ---
 name: langchain-managed-deep-agents
-description: "Use when building, configuring, testing, migrating to, or deploying a Managed Deep Agent in LangSmith with the mda CLI (Python or TypeScript). Gives an overview of Managed Deep Agents and routes to the official documentation and installed CLI for current capabilities, project layout, hosting options, and syntax."
+description: "Use when building, configuring, testing, migrating to, or deploying a LangSmith Managed Agent (formerly Managed Deep Agents) in code with the mda CLI (Python or TypeScript). Gives an overview of Managed Agents and routes to the official documentation and installed CLI for current capabilities, project layout, hosting options, and syntax."
 ---
 
-# Managed Deep Agents
+# LangSmith Managed Agents
 
-Managed Deep Agents (MDA) is LangSmith's hosted runtime for code-first Deep
-Agents in Python and TypeScript. You author an agent as a project directory and
+LangSmith Managed Agents (formerly Managed Deep Agents, MDA) is LangSmith's
+hosted runtime for Deep Agents. You can build a managed agent in Studio
+without code or in code; this skill covers the code path, in Python and
+TypeScript. You author an agent as a project directory and
 use the `mda` CLI to develop it locally and deploy it to LangSmith Agent
 Server, without building or operating the server stack yourself.
 
@@ -21,10 +23,10 @@ LangSmith workspace and Tool Gateway tools your workspace already manages. The
 managed runtime compiles the agent, stores instructions, skills, and optional
 durable memory in Context Hub, and hosts the result on LangSmith Agent Server.
 
-## When to use Managed Deep Agents
+## When to use Managed Agents
 
 Use this skill when the user wants to build, configure, test, migrate to, or
-deploy a Deep Agent with Managed Deep Agents and the `mda` CLI, or work inside
+deploy a Deep Agent with Managed Agents and the `mda` CLI, or work inside
 an existing MDA project.
 
 Use the open-source Deep Agents SDK directly or a custom LangSmith Agent Server
@@ -45,7 +47,7 @@ Hand off to sibling skills when the task crosses into their scope:
 
 ## Read the docs before building
 
-This skill stays intentionally thin. Managed Deep Agents evolves quickly: its
+This skill stays intentionally thin. Managed Agents evolves quickly: its
 hosting options, supported capabilities, project-file conventions, SDK APIs,
 and CLI flags all change across releases. **Do not rely on memory for what MDA
 supports, what limits apply, which files enable a capability, or exact
@@ -102,11 +104,11 @@ or TypeScript):
 
 - **Documentation MCP (preferred):** Use `langchain-docs` →
   `search_docs_by_lang_chain` and `query_docs_filesystem_docs_by_lang_chain` to
-  find and read current Managed Deep Agents guides. Useful starting searches:
-  "Managed Deep Agents overview", "Managed Deep Agents quickstart",
-  "Managed Deep Agents project structure", "Develop locally with LangSmith
-  Studio", "Deploy a Managed Deep Agent", "Managed Deep Agents CLI reference",
-  "Move from Deep Agents to Managed Deep Agents", plus the specific capability
+  find and read current Managed Agents guides. Useful starting searches:
+  "Managed Agents overview", "Managed Agents get started locally",
+  "Managed Agents project structure", "Develop locally with LangSmith
+  Studio", "Deploy a Managed Agent", "Managed Agents CLI reference",
+  "Move from Deep Agents to Managed Agents", plus the specific capability
   needed (such as tools, MCP connectors, Tool Gateway tools, web search,
   connections, middleware, sandboxes, browser use, memory, identity, channels,
   schedules, subagents, runtime, Context Hub, custom frontend, MCP endpoint, or
@@ -115,12 +117,12 @@ or TypeScript):
   declaring such a server without a connection.
 - **Official web docs (when MCP is unavailable):** Follow
   https://docs.langchain.com/llms.txt to the language-specific Build index,
-  which lists every current Managed Deep Agents page and its Markdown URL:
+  which lists every current Managed Agents page and its Markdown URL:
   - Python: https://docs.langchain.com/_llms/agent-runtime/build/python.txt
   - TypeScript: https://docs.langchain.com/_llms/agent-runtime/build/type-script.txt
 
   Language-specific Markdown pages follow
-  `https://docs.langchain.com/langsmith/<lang>/managed-deep-agents-<page>.md`
+  `https://docs.langchain.com/langsmith/<lang>/managed-agents-<page>.md`
   (where `<lang>` is `python` or `javascript`; start with `overview`,
   `quickstart`, `project-structure`, `local-development`, `deploy`, `cli`, or
   `migrate`).
