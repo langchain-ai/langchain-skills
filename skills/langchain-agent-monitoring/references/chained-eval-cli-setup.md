@@ -79,8 +79,9 @@ langsmith api runs/rules/decision-models -X POST --body @dm-body.json --workspac
 - `human_ai_pairs` gives the model only the user and assistant turns. `all_messages` and `human_ai_pairs` are built from root-run inputs and outputs, so they omit tool calls made in child runs; use `trajectory` to include tool calls and their results.
 - `group_by: "thread_id"` evaluates each thread once it goes idle. The score lands on the thread's latest root run.
 - The call also creates the evaluator record and a hub prompt for it.
+- `playground_settings_id` is optional. Instead of a saved preset, you can set `provider` (`typesafe`, `typesafe_compatible`, or `openai_decisions`) and `model` (for example `jev-latest`) in the body, plus `base_url` to call a compatible endpoint directly. OpenAI-Decisions-compatible endpoints cannot be saved as presets, so set them this way.
 
-**Why `langsmith api`:** it sends the whole config above as one JSON file. `langsmith evaluators create-decision-model` can also create the thread-level evaluator: pass `--group-by thread_id` with `--session-id`, and set the questions with its `--questions` flag.
+**Why `langsmith api`:** it sends the whole config above as one JSON file. `langsmith evaluators create-decision-model` can also create the thread-level evaluator: pass `--group-by thread_id` with `--session-id`, and set the questions with its `--questions` flag. The SDKs call the same endpoint with the same body: `evaluators.create_decision_model()` on the Python client (`langsmith>=0.14.16`) or `evaluators.createDecisionModel()` in TypeScript (`langsmith@>=0.11.5`).
 
 ## 3. Stage 2: LLM-judge evaluator
 
