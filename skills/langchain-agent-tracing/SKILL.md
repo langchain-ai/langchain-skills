@@ -136,6 +136,10 @@ Choose the narrowest control that meets the requirement:
 
 - Hide all inputs or outputs for a client or process (`LANGSMITH_HIDE_INPUTS`,
   `LANGSMITH_HIDE_OUTPUTS`) when nothing may be stored.
+- Hide or transform run metadata with `LANGSMITH_HIDE_METADATA` or the Python
+  client's `hide_metadata` option (a callable can drop only the sensitive
+  keys). Hiding all metadata also removes `thread_id` and the keys monitoring
+  filters on.
 - Use the SDK's anonymizer or input/output processors to redact known
   patterns while keeping the rest of the trace.
 - Redact per request with replica updates when only some tenants need it;
@@ -172,6 +176,10 @@ langsmith projects resolve --kind AGENT --id <agent-id> --environment LOCAL --fo
 langsmith traces list --project-id <session-id> --last-n-minutes 30 --limit 5 --format json
 langsmith traces get <trace-id> --project-id <session-id> --full --format json
 ```
+
+Resolving is not supported on BYOC data planes; there, open the agent's
+**Tracing** page, select the environment, and copy the **Tracing Project ID**
+from the **ID** badge next to its name.
 
 In a project-based workspace, find the project ID with `langsmith projects list`.
 Narrow `traces list` with `--error`, `--tags`, `--metadata key=value`, or
