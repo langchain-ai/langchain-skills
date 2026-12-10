@@ -4,7 +4,7 @@ These steps create three things on a tracing project, all with the `langsmith` C
 
 1. A decision-model evaluator (stage 1).
 2. An LLM-judge evaluator gated on stage 1's score (stage 2).
-3. An Insights job that clusters the cases the judge confirmed.
+3. An insight that categorizes the cases the judge confirmed.
 
 Two steps use the CLI's generic `langsmith api` command. Those steps explain why.
 
@@ -25,7 +25,7 @@ export PROJECT_ID=$(langsmith projects resolve --kind AGENT --id <agent-id> --en
 # Project-based workspace: copy the project UUID from `langsmith projects list --format json`
 ```
 
-- If a `langsmith` command or flag is unknown, the CLI is outdated: run `langsmith self-update`.
+- If a `langsmith` command or flag the skill names is missing from `langsmith --help`, the CLI is outdated: run `langsmith self-update`. If it prints a package-manager command (brew, pip, uv), run that instead of passing `--force`.
 - If `LANGSMITH_API_KEY` is set in your shell, it overrides the OAuth login. Make sure it belongs to the target workspace.
 - Use the project UUID throughout. Name-based `--project` lookups can fall back to a stale `LANGSMITH_PROJECT` value.
 
@@ -125,7 +125,7 @@ langsmith api runs/rules -X POST --body @judge-body.json --workspace $WS | jq '{
 
 - `filter` is the gate. It's the **run-level** filter, matching the run that carries the stage-1 score above your threshold.
 - The verdict key `perceived_error_reasoning` must differ from the stage-1 key.
-- `{{input}}` and `{{output}}` are the gated run's input and output, which is the thread's latest root run. Its output must contain the whole conversation (agents that return full message state do). Otherwise the judge only sees the last turn.
+- `{{input}}` and `{{output}}` are the gated run's own input and output: the thread's latest root run, where the stage-1 score lands. This judge is a run-level rule, so unlike a thread-level evaluator it doesn't assemble messages across the thread's traces. It sees the whole conversation only if that run's input or output carries the full history (agents that return full message state do); otherwise it sees only the last turn.
 - `is_tracing_disabled: true` keeps judge traces out of your trace volume.
 - `structured.model` is the saved config's model settings, which name the secret but don't contain it. Passing `playground_settings_id` instead is rejected with `400 Evaluator has no model configured`.
 
@@ -149,7 +149,7 @@ langsmith api "feedback?session=$PROJECT_ID&key=perceived_error_reasoning&limit=
 - The judge fires a few minutes after the stage-1 score lands.
 - If a run scored above the threshold but has no verdict, the judge rule checked it before the score arrived. These are rare.
 
-## 5. Insights job on the confirmed cases
+## 5. Insight on the confirmed cases
 
 `insights.json`:
 
@@ -160,8 +160,7 @@ langsmith api "feedback?session=$PROJECT_ID&key=perceived_error_reasoning&limit=
   "summary_prompt": "The following trace is from <describe the agent>. It was pre-filtered to cases where a judge confirmed the user perceived an error in the agent's response.\n\n<trace>\n<inputs>\n{{run.inputs}}\n</inputs>\n<outputs>\n{{run.outputs}}\n</outputs>\n<feedback>\n{{run.feedback}}\n</feedback>\n</trace>",
   "last_n_hours": 168,
   "cluster_model": "<CLUSTER_CONFIG_ID>",
-  "summary_model": "<SUMMARY_CONFIG_ID>",
-  "schedule_cron": "0 9 * * 1"
+  "summary_model": "<SUMMARY_CONFIG_ID>"
 }
 ```
 
@@ -176,10 +175,10 @@ langsmith insights create --project-id $PROJECT_ID --config insights-body.json -
 - `filter` restricts the job to traces the judge confirmed (`feedback_score` 1). Use `eq(feedback_score, 0)` instead to cluster the judge's rejections and see what the decision model keeps getting wrong.
 - `summary_prompt` is required. It must reference at least one trace field: `{{run.inputs}}`, `{{run.outputs}}`, `{{run.error}}`, `{{run.feedback}}` or `{{all_thread_messages}}`.
 - `cluster_model` and `summary_model` must be set together. Use saved model config IDs: with the default `openai`, the job calls OpenAI directly with the workspace's `OPENAI_API_KEY` secret, and fails if that secret isn't a valid OpenAI key.
-- `schedule_cron` makes the job recur. The first run starts immediately. Omit it for a one-off report.
+- On LangSmith Cloud, and on self-hosted installations that run continuous Insights, `insights create` saves an insight that categorizes new traces as they arrive. Scheduled jobs do not run there, and the insight picks its own sampling rate; change the rate or Slack updates in the UI, because the CLI cannot set them. `schedule_cron` applies only to batch reports on other self-hosted installations, where it makes the report recur (the first job starts immediately) and omitting it gives a one-time report.
 - Add `--wait` to block until the report finishes, which can take up to 30 minutes.
 
-`insights create` saves an Insights configuration, then starts a job from it. Manage the saved config with `langsmith insights config list|update|delete`, and run it again with `langsmith insights run <config-id>`. Read the results with `langsmith insights list` and `langsmith insights get <insight-id>`.
+`insights create` saves an Insights configuration, then starts a job from it. With continuous Insights, `insights run` refreshes the insight's categories. Manage the saved config with `langsmith insights config list|update|delete`, and run it again with `langsmith insights run <config-id>`. Read the results with `langsmith insights list` and `langsmith insights get <insight-id>`.
 
 ## 6. Changing a rule later
 
