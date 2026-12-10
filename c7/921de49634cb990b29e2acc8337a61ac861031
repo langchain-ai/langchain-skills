@@ -1,0 +1,45 @@
+.claude-plugin/plugin.json
+  s_66139340a972f6::t_4465830cefc08a 4
+.codex-plugin/plugin.json
+  s_66139340a972f6::t_6e3cdea17c616a 3
+.gitignore
+  s_66139340a972f6::t_7cab71a1af764a 18
+README.md
+  s_66139340a972f6::t_aa0d95f74abb5a 121-125
+mcp.json
+  s_66139340a972f6::t_144e62f0583993 6-11,15-20
+plugin.json
+  s_66139340a972f6::t_628b51d0cde8c1 4,13-93
+pyproject.toml
+  s_66139340a972f6::t_a5cd4450c40a37 3
+scripts/build_openai_package.py
+  s_66139340a972f6::t_c8f182d3f92832 1-72
+skills/langchain-agent-experiments/SKILL.md
+  s_66139340a972f6::t_a08e7363381731 353-355,361-363
+skills/langchain-agent-monitoring/SKILL.md
+  s_66139340a972f6::t_cadc7233d266cc 179-181,184-187
+skills/langchain-agent-tracing/SKILL.md
+  s_66139340a972f6::t_cc74ed2062e20a 233-235
+skills/langchain-eval-engineering/references/discovery.md
+  s_66139340a972f6::t_dae1662c619b1a 115-117
+skills/langchain-managed-deep-agents/SKILL.md
+  s_66139340a972f6::t_9db9c5df2a4f13 3,68-87,96-111
+tests/skills_lint/test_openai_package.py
+  s_66139340a972f6::t_c1d4a873293f1b 1-44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c7921de49634cb990b29e2acc8337a61ac861031",
+  "prompts": {},
+  "sessions": {
+    "s_66139340a972f6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4c01b249-618b-41bb-9ddf-f73bf8cd054f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "jacobkleiman-LC <jacob.kleiman@langchain.dev>"
+    }
+  }
+}
