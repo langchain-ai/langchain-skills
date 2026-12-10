@@ -126,10 +126,10 @@ design.
 
 Copy [the Task template](assets/task/Task.md.template) to
 `evals/<suite>/tasks/<task-id>/Task.md`. Put all Task-specific design in this
-one file. In a Managed Deep Agents project, where `mda evals init` created
+one file. In a Managed Agents project, where `mda evals init` created
 `evals/harbor-job.json`, use the layout it set up instead: each Task is a
 direct child of `evals/`, so the Task Spec is `evals/<task-id>/Task.md`. Read
-the "Evaluate Managed Deep Agents" docs and [Harbor](references/harbor.md)
+the "Evaluate Managed Agents" docs and [Harbor](references/harbor.md)
 before you choose paths. At the same time, create or update the project World
 Skill by following [World knowledge](references/world-knowledge.md). Determine
 the project skill location supported by the active agent and repository.
