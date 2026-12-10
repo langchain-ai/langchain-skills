@@ -61,10 +61,12 @@ Use a different shape only when the check needs it:
 Start from production traces when they exist: they hold the inputs users
 actually send. Keep the root runs worth testing and write what a correct answer
 must contain. Do not copy the recorded output as the reference; that turns
-today's mistakes into the expected answer. Reviewers can write assertions while
-reviewing runs in a single-run annotation queue, and Engine can propose them
-for recurring issues; both save to a dataset. Keep failure and edge cases, not
-only the happy path.
+today's mistakes into the expected answer. In the LangSmith UI, Engine proposes
+assertions for the traces behind a recommendation, and reviewers edit them in a
+single-run annotation queue before saving them to a dataset. The queue's
+Assertions section appears only on runs Engine proposed, so write assertions
+for other examples into their outputs with the CLI or SDK. Keep failure and
+edge cases, not only the happy path.
 
 ### Create and maintain it with the CLI
 
