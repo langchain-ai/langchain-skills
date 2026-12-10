@@ -1,6 +1,6 @@
 {
   "name": "langchain-skills",
-  "version": "0.5.2",
+  "version": "0.5.4",
   "description": "Skills for LangChain application development, LangSmith workflows, and Harbor evaluation, with current documentation MCP access",
   "author": {
     "name": "LangChain",
