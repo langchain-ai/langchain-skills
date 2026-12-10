@@ -1,6 +1,6 @@
 ---
 name: langchain-build-agent
-description: "Provides the latest guidance for building or modifying LLM applications with the LangChain open source libraries: Deep Agents, LangGraph, and LangChain, including how the libraries best fit together. The stack evolves quickly, so it's important to verify prior knowledge against this guidance. Also covers when Managed Deep Agents fits."
+description: "Provides the latest guidance for building or modifying LLM applications with the LangChain open source libraries: Deep Agents, LangGraph, and LangChain, including how the libraries best fit together. The stack evolves quickly, so it's important to verify prior knowledge against this guidance. Also covers when LangSmith Managed Agents fits."
 ---
 
 # Build and modify LangChain applications
@@ -75,9 +75,12 @@ Task simplicity alone does not establish such a constraint.
 
 Use a direct model call when no agent loop is needed.
 
-Managed Deep Agents is LangSmith's hosted way to run Deep Agents. You define
-the agent in code; LangSmith packages it as an Agent Server and manages its
-deployment, persistent state, and agent context such as instructions and skills.
+LangSmith Managed Agents (formerly Managed Deep Agents) is LangSmith's hosted
+way to run Deep Agents. The agent can be built in Studio without code, or
+defined in code and deployed with the `mda` CLI when it needs custom tools,
+middleware, or other code-only capabilities. LangSmith runs it on Agent Server
+and manages its deployment, persistent state, and agent context such as
+instructions and skills.
 Consider it when the user wants to operate a Deep Agent without assembling that
 runtime stack, or needs managed capabilities such as sandboxes or schedules.
 Keep agent logic and hosted runtime choices distinct. Verify current capabilities
