@@ -201,7 +201,7 @@ langsmith api "runs/rules/<rule-id>" -X PATCH --body @rule-patch.json --workspac
 
 ## 7. Teardown
 
-These commands permanently delete resources. List what will be removed and confirm with the user before running them. The CLI refuses to delete without `--yes`, because an agent has no terminal to answer its prompt.
+These commands permanently delete resources. List what will be removed and confirm with the user before running them. The CLI asks for confirmation in a terminal; without one, pass `--yes` (before v1.0.0 some deletes still run with a deprecation warning, so don't rely on a refusal to stop an unconfirmed delete).
 
 ```bash
 langsmith evaluators rule get <rule-id> --workspace $WS          # note evaluator_id and the hub_ref
