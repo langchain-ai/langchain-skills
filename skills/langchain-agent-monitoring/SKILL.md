@@ -116,7 +116,7 @@ account for its uncertainty.
   the flagged cases on that feedback key, as in the
   [CLI setup](references/chained-eval-cli-setup.md). To narrow further by a
   property no evaluator scores, add a Boolean attribute with **Filter**
-  selected. An insight without a filter categorizes all traffic, which answers
+  selected. An insight without a filter samples from all traffic, which answers
   a broader question than why the flagged cases failed. The breakdown table
   shows feedback scores per category. Keep each insight focused on one
   behavior.
