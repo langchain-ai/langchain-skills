@@ -124,7 +124,9 @@ For scoring and alerting on these traces, use `langchain-agent-monitoring`.
   the SDK and LangChain; it does not apply to direct API logging.
 - Use the SDK's tracing context to disable tracing for low-value requests or
   tenants with zero-retention requirements, and to enable it for one code path
-  without turning it on globally.
+  without turning it on globally. In TypeScript LangChain and LangGraph code,
+  trace a single invocation by passing a `LangChainTracer` in the `callbacks`
+  option instead.
 - Online evaluators sample the traces that remain, so the effective coverage
   is the product of both rates. Check how sampling treats multi-turn threads
   before relying on thread-level evaluation of sampled traffic.
