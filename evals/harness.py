@@ -521,6 +521,10 @@ def local_result(data: dict) -> dict:
         "tool_calls": {},
         "skills_invoked": [],
     }
+    rewards = (result.get("verifier_result") or {}).get("rewards") or {}
+    reward = rewards.get("reward")
+    if type(reward) in (int, float) and reward in (0, 1):
+        out["verifier_passed"] = reward == 1
     trajectory = trial_dir / "agent" / "trajectory.json"
     if trajectory.is_file():
         metrics = json.loads(trajectory.read_text()).get("final_metrics") or {}

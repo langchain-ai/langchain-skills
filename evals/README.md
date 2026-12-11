@@ -238,6 +238,24 @@ Cleanup deletes the trial dataset, with its experiments and the rules bound to
 it, only when its name matches the run, it was created after `prepare`, and
 its ID matches the one in the saved live report.
 
+## Managed Agent setup smoke
+
+The draft `managed-agent-setup-smoke` task exercises the verbatim public setup
+prompt in Claude Code. Use `--profile mda-baseline` for the `check` and `prepare`
+commands above, then `run` and `report` with the resulting ID. It has no replay
+cases. The shared harness still requires a Linux CLI path argument, but this
+task does not copy that CLI into the task image.
+
+The skill is not preinstalled: Claude Code can install it from the public
+repository. This tests the published skill on main, not the skill from a local
+checkout or PR. Check the installed revision before interpreting comparisons.
+The verifier reports whether a fresh Python project answers a probe through
+`mda dev` with a loopback model. It does not score how the coding agent tested
+its work or whether it asked a clarifying question; inspect the trajectory for
+those details. The outcome appears as `local.verifier_passed` in the report
+and `harbor_verifier` in the aggregate checks. This draft runs on demand through
+the harness, not in the Actions matrix.
+
 ## Cleanup and retention
 
 The manifest records exact project and run IDs. After saving a live report for
