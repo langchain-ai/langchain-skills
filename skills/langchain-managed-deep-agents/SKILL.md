@@ -105,8 +105,9 @@ added or changed.
   deployment dashboard URL from the CLI or LangSmith. Never construct or guess
   either URL. For a local-only run, say it's local and don't give a deployed
   link.
-- **Offer optional next steps.** Point to the language-specific Managed Deep
-  Agents Slack guide without connecting Slack. If useful, link to the official
+- **Offer optional next steps.** Point to the language-specific "Connect a
+  Managed Agent to Slack" guide without connecting Slack. If useful, link to
+  the official
   [Agent Server API quickstart](https://docs.langchain.com/langsmith/deployment-quickstart#5-test-the-api)
   for calling the deployment from code.
 - **Keep secrets out of code and commits.** Never fabricate, copy from other
