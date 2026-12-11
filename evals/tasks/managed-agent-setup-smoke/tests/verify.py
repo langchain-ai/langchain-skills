@@ -70,7 +70,9 @@ def verify(project, log_dir):
     model_port, dev_port = port(), port()
     base = f"http://127.0.0.1:{dev_port}"
     env = {name: os.environ[name] for name in ("PATH", "HOME", "UV_CACHE_DIR", "UV_PYTHON_DOWNLOADS") if name in os.environ}
-    env.update(OPENAI_API_KEY="local-fixture", OPENAI_BASE_URL=f"http://127.0.0.1:{model_port}/v1",
+    model_base = f"http://127.0.0.1:{model_port}"
+    env.update(OPENAI_API_KEY="local-fixture", OPENAI_BASE_URL=f"{model_base}/v1",
+               ANTHROPIC_API_KEY="local-fixture", ANTHROPIC_BASE_URL=model_base,
                LANGSMITH_TRACING="false", LANGSMITH_API_KEY="local-fixture", UV_OFFLINE="1")
     empty_env = log_dir / "fixture.env"
     empty_env.write_text("")
@@ -103,7 +105,7 @@ def verify(project, log_dir):
         except (OSError, ValueError):
             return "local assistant invocation failed"
         if not any(f'"POST /v1/{route} HTTP/1.1" 200' in model_log.read_text()
-                   for route in ("chat/completions", "responses")):
+                   for route in ("chat/completions", "responses", "messages")):
             return "local assistant did not reach the model fixture"
         if not any(msg.get("type") == "ai" and contains_reply(msg.get("content"), probe)
                    for msg in result.get("messages", [])):

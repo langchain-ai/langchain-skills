@@ -1,4 +1,4 @@
-"""Serve a deterministic OpenAI chat completion on loopback."""
+"""Serve deterministic OpenAI and Anthropic model replies on loopback."""
 
 import json
 import sys
@@ -7,12 +7,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 class Model(BaseHTTPRequestHandler):
     def do_POST(self):
-        if self.path not in {"/v1/chat/completions", "/v1/responses"}:
+        if self.path not in {"/v1/chat/completions", "/v1/responses", "/v1/messages"}:
             self.send_error(404)
             return
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if self.path == "/v1/responses":
             self.send_fixture_response(body)
+            return
+        if self.path == "/v1/messages":
+            self.send_fixture_message(body)
             return
         text = next(item["content"] for item in reversed(body["messages"]) if item["role"] == "user")
         response = {"id": "fixture", "model": body["model"], "created": 0}
@@ -64,6 +67,35 @@ class Model(BaseHTTPRequestHandler):
             self.send_header("Content-Type", "application/json")
             self.end_headers()
             self.wfile.write(json.dumps(response).encode())
+
+
+    def send_fixture_message(self, body):
+        text = next(item["content"] for item in reversed(body["messages"]) if item["role"] == "user")
+        if isinstance(text, list):
+            text = "".join(block["text"] for block in text if block.get("type") == "text")
+        content = {"type": "text", "text": text}
+        usage = {"input_tokens": 1, "output_tokens": 1}
+        message = {"id": "msg_fixture", "type": "message", "role": "assistant", "model": body["model"],
+                   "content": [content], "stop_reason": "end_turn", "stop_sequence": None, "usage": usage}
+        self.send_response(200)
+        if body.get("stream"):
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            events = [
+                {"type": "message_start", "message": {**message, "content": [], "stop_reason": None}},
+                {"type": "content_block_start", "index": 0, "content_block": {**content, "text": ""}},
+                {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": text}},
+                {"type": "content_block_stop", "index": 0},
+                {"type": "message_delta", "delta": {"stop_reason": "end_turn", "stop_sequence": None},
+                 "usage": {"output_tokens": 1}},
+                {"type": "message_stop"},
+            ]
+            for event in events:
+                self.wfile.write(f"event: {event['type']}\ndata: {json.dumps(event)}\n\n".encode())
+        else:
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(json.dumps(message).encode())
 
 
 if __name__ == "__main__":
