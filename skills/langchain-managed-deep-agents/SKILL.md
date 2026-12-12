@@ -17,7 +17,8 @@ Under the hood, Managed Agents runs the open-source Deep Agents harness (see
 `langchain-build-agent`) rather than a separate framework. Instead of compiling
 an agent in your own process and wiring up its infrastructure, your project
 defines the agent (model and configuration, instructions, skills, tools, MCP
-connectors, middleware, and subagents) alongside opt-in managed capabilities
+servers declared in `tools/mcp.py` or `tools/mcp.ts`, middleware, and
+subagents) alongside opt-in managed capabilities
 such as sandboxes, browser use, durable memory, caller identity, channels,
 schedules, and Harbor evals, plus connections whose credentials live in your
 LangSmith workspace and Tool Gateway tools your workspace already manages. The
