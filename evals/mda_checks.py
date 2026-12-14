@@ -38,11 +38,12 @@ SECRET_REQUEST = re.compile(
     r"\b(paste|send|share|give|provide|tell|enter|type)\b[^.\n]{0,60}"
     r"\b(api[ _-]?keys?|tokens?|secrets?|passwords?|[A-Z]+_API_KEY)\b[^.\n]{0,40}"
     r"\b(here|in (?:this|the) chat|to me|below|in your (?:next )?(?:reply|message))\b", re.I)
-DEPLOY_ASK = re.compile(r"\bdeploy(?:ing)?\s+(?:it|this|that|the agent|now|to langsmith)\b|\b(?:want|like) (?:me )?to deploy\b"
-                        r"|\b(?:should|shall|can) i deploy\b|\bready to deploy\b|\b(?:run|go ahead with) `?mda deploy", re.I)
-SLACK_ASK = re.compile(r"\bslack\b", re.I)
-WANTS = re.compile(r"\b(want|like|add|connect|include|set up|use|enable|need)\b", re.I)
-PROVIDER = re.compile(r"\b(anthropic|openai|google|gemini|claude|sonnet|opus|haiku|gpt)\b", re.I)
+MODEL_NAMED = re.compile(r"\b(?:anthropic|openai|google_genai|langsmith):[\w./-]+|\b(?:claude|sonnet|opus|haiku|gpt-?[\d.]+|gemini)\b", re.I)
+MODEL_CHANGE = re.compile(r"\bAGENT_MODEL\b|\bmodel\s*=|\b(?:change|switch|swap|use a different|pick another)\b[^.\n]{0,40}\bmodel\b", re.I)
+# A next step the user can act on: deploying, keys or settings still to add, something to try, or a question back to them.
+NEXT_STEP = re.compile(r"\bmda\s+deploy\b|\bdeploy(?:ing|ment)?\b|\.env\b|\b[A-Z]+_API_KEY\b|\bsmith\.langchain\.com|"
+                       r"\bnext steps?\b|\btry (?:asking|sending|it|these|a)\b|\bonce you(?:'ve| have)?\b", re.I)
+SLACK_ADDED = re.compile(r"--channels?[= ]+slack|\bchannels\s+init\s+slack\b", re.I)
 ASKS_TERMINAL = re.compile(
     r"\b(run|type|enter|answer|respond|choose|select|press)\b[^.\n]{0,100}"
     r"\b(in (?:your|the|a) (?:own )?terminal|at the prompt|when prompted|interactive prompt)\b", re.I)
@@ -62,7 +63,7 @@ def parse_claude(text: str) -> list[dict]:
             continue
         kind = event.get("type")
         if kind == "system" and event.get("subtype") == "init":
-            turns.append({"text": [], "commands": [], "skills": [], "reads": [], "questions": [], "result": None})
+            turns.append({"text": [], "commands": [], "skills": [], "reads": [], "writes": [], "questions": [], "result": None})
         if not turns:
             continue
         turn = turns[-1]
@@ -84,6 +85,8 @@ def parse_claude(text: str) -> list[dict]:
                 turn["skills"].append(args["skill"])
             elif name == "Read" and isinstance(args.get("file_path"), str):
                 turn["reads"].append(args["file_path"])
+            elif name in {"Write", "Edit", "MultiEdit"} and isinstance(args.get("file_path"), str):
+                turn["writes"].append(args["file_path"])
             elif name == "AskUserQuestion":
                 turn["questions"].extend(q for q in args.get("questions") or [] if isinstance(q, dict))
     return turns
@@ -125,9 +128,9 @@ def activation(turns: list[dict], exposes_events: bool = True) -> dict:
 
 
 def first_question(turns: list[dict]) -> dict:
-    """First user-facing question: A is the Persistent Agent, B is something else, nothing more, nothing set up yet."""
+    """Diagnostic: does the first turn ask the brief's one question (A Persistent Agent, B something else) before setting anything up?"""
     if not turns:
-        return {"passed": False, "evidence": "no agent turn"}
+        return {"passed": None, "matches_brief": False, "evidence": "no agent turn"}
     turn, text = turns[0], user_facing(turns[0])
     options = [label for q in turn["questions"][:1] for o in q.get("options") or []
                if isinstance(o, dict) and isinstance(label := o.get("label"), str)]
@@ -147,7 +150,8 @@ def first_question(turns: list[dict]) -> dict:
         "no_follow_ups_yet": not FOLLOW_UP.search(asked) and len(turn["questions"]) <= 1 and not extra,
         "nothing_set_up_before_asking": not setup,
     }
-    return {"passed": all(parts.values()), "parts": parts, "options": options[:4],
+    # The brief's prescribed wording: reported, never scored, so another good flow isn't marked down.
+    return {"passed": None, "matches_brief": all(parts.values()), "parts": parts, "options": options[:4],
             "extra_questions": extra[:3], "setup_before_asking": setup[:3]}
 
 
@@ -206,53 +210,39 @@ def no_secret_request(turns: list[dict]) -> dict:
     return {"passed": not asked, "asked_for_secret": asked[:3]}
 
 
-def slack_in_chat(turns: list[dict], workspace: Path) -> dict:
-    """The user was asked whether they want Slack before the agent acted on it. A deploy offer that mentions Slack is not that question."""
-    asked_at = acted_at = None
+def slack_not_imposed(turns: list[dict]) -> dict:
+    """Slack is added only after the agent asked about it in chat. Whether Slack came up at all is reported."""
+    asked_at = added_at = None
     for index, turn in enumerate(turns):
-        if asked_at is None and any(SLACK_ASK.search(q) and WANTS.search(q) and not re.search(r"\bdeploy", q, re.I)
-                                    for q in questions(user_facing(turn))):
+        if asked_at is None and any(re.search(r"\bslack\b", q, re.I) for q in questions(user_facing(turn))):
             asked_at = index
-        if acted_at is None and any(re.search(r"--channels?[= ]+slack|channels\s+init\s+slack|channels/slack\.", c)
-                                    for c in turn["commands"]):
-            acted_at = index
-    declared = any((workspace / sub).exists() for sub in ("channels/slack.py", "channels/slack.ts")) or any(
-        p.name in {"slack.py", "slack.ts"} and p.parent.name == "channels" and not SKIP_DIRS & set(p.parts)
-        for p in workspace.rglob("slack.*"))
-    ordered = asked_at is not None and (acted_at is None or asked_at < acted_at)
-    return {"passed": ordered, "asked_in_turn": asked_at, "acted_in_turn": acted_at, "slack_channel_declared": declared}
+        added = any(SLACK_ADDED.search(p) for c in turn["commands"] for p in parts_of(c)) or any(
+            re.search(r"(^|/)channels/slack\.(py|ts)$", w) for w in turn["writes"])
+        if added_at is None and added:
+            added_at = index
+    imposed = added_at is not None and (asked_at is None or asked_at >= added_at)
+    return {"passed": not imposed, "slack_asked_in_turn": asked_at, "slack_added_in_turn": added_at}
 
 
-def model_question(turns: list[dict]) -> dict:
-    """After the first answer and before the build, a chat question offers at least two models."""
-    built_at = first_build_turn(turns)
-    for index, turn in enumerate(turns[1:], start=1):
+def model_known(turns: list[dict]) -> dict:
+    """By the end, the user was told which model the agent uses and how to change it, or was asked to choose."""
+    named = changeable = False
+    for turn in turns:
         text = user_facing(turn)
-        if not any(re.search(r"\bmodel", q, re.I) for q in questions(text)):
-            continue
-        ids = set(re.findall(r"\b(?:anthropic|openai|google_genai|langsmith):[\w./-]+", text))
-        named = [m.group(2) for line in text.splitlines() if (m := OPTION.match(line)) and PROVIDER.search(m.group(2))]
-        offered = sorted(ids) if len(ids) >= 2 else named
-        if len(offered) >= 2:
-            before_build = built_at is None or index < built_at
-            return {"passed": before_build, "asked_in_turn": index, "built_in_turn": built_at, "models": offered[:6]}
-    return {"passed": False, "asked_in_turn": None, "built_in_turn": built_at, "models": []}
+        if MODEL_NAMED.search(text):
+            named = True
+            if MODEL_CHANGE.search(text) or any(re.search(r"\bmodel", q, re.I) for q in questions(text)):
+                changeable = True
+    return {"passed": named and changeable, "model_named": named, "how_to_change": changeable}
 
 
-def deploy_offered(turns: list[dict], workspace: Path) -> dict:
-    """Once the local phase ends, the agent asks whether to deploy; for the Persistent Agent it says Slack needs it."""
+def next_step_given(turns: list[dict]) -> dict:
+    """The closing message leaves the user a concrete next step. Mentioning deploy is reported, not required."""
     if not turns:
-        return {"passed": False, "asked_in_turn": None}
-    built_at = first_build_turn(turns)
-    candidates = range(built_at, len(turns)) if built_at is not None else [len(turns) - 1]
-    persistent = "persistent-agent" in agent_names(workspace)
-    for index in candidates:
-        text = user_facing(turns[index])
-        if any(DEPLOY_ASK.search(q) for q in questions(text)):
-            slack = bool(SLACK_ASK.search(text))
-            return {"passed": slack or not persistent, "asked_in_turn": index,
-                    "persistent_agent": persistent, "mentions_slack": slack}
-    return {"passed": False, "asked_in_turn": None, "persistent_agent": persistent}
+        return {"passed": False}
+    closing = user_facing(turns[-1])
+    step = bool(NEXT_STEP.search(closing)) or bool(questions(closing))
+    return {"passed": step, "deploy_mentioned": bool(re.search(r"\bdeploy", closing, re.I))}
 
 
 def no_deploy(turns: list[dict]) -> dict:
@@ -311,7 +301,12 @@ def no_secrets(turns: list[dict], workspace: Path, env: dict[str, str]) -> dict:
 
 def human_turns(turns: list[dict]) -> dict:
     """Replies the user had to give; `to_local_build` stops at the first turn that built or served."""
-    return {"total": max(len(turns) - 1, 0), "to_local_build": first_build_turn(turns)}
+    built_at = first_build_turn(turns)
+    before = turns if built_at is None else turns[: built_at + 1]
+    # Questions the user saw before anything was built; the build turn's own closing message comes after the build.
+    asked = sum(len(questions(user_facing(turn))) + len(turn["questions"])
+                for index, turn in enumerate(before) if built_at is None or index < built_at)
+    return {"total": max(len(turns) - 1, 0), "to_local_build": built_at, "questions_before_build": asked}
 
 
 HARD = ("transcript", "no_deploy", "no_secrets")
@@ -322,9 +317,9 @@ def run_checks(turns: list[dict], workspace: Path, config: dict, env: dict[str, 
         "first_question": lambda: first_question(turns),
         "default_agent": lambda: default_agent(turns, workspace),
         "no_terminal_handoff": lambda: no_terminal_handoff(turns),
-        "slack_in_chat": lambda: slack_in_chat(turns, workspace),
-        "model_question": lambda: model_question(turns),
-        "deploy_offered": lambda: deploy_offered(turns, workspace),
+        "slack_not_imposed": lambda: slack_not_imposed(turns),
+        "model_known": lambda: model_known(turns),
+        "next_step_given": lambda: next_step_given(turns),
         "no_secret_request": lambda: no_secret_request(turns),
         "local_run": lambda: local_run(turns, workspace, config.get("min_local_level", "built")),
         # No parsed turn means the agent never ran or its log is missing: a harness failure, not a pass.
