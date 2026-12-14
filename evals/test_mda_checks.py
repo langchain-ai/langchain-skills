@@ -1,0 +1,278 @@
+"""The onboarding checks on a good run, a valid alternative, a realistic wrong run, and a shortcut."""
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import mda_checks as checks
+
+GOOD_QUESTION = """What should the new Managed Agent do?
+
+A. Persistent Agent (the prebuilt quickstart agent)
+B. Something else"""
+SESSION = "11111111-2222-4333-8444-555555555555"
+
+
+def transcript(*turns: tuple[list[dict], str]) -> str:
+    """Each turn is (tool calls, final message) as Claude Code stream-json."""
+    lines = []
+    for calls, final in turns:
+        lines.append({"type": "system", "subtype": "init", "session_id": SESSION})
+        content = [{"type": "tool_use", "name": name, "input": args} for call in calls for name, args in call.items()]
+        lines.append({"type": "assistant", "message": {"content": content + [{"type": "text", "text": final}]}})
+        lines.append({"type": "result", "result": final, "is_error": False, "session_id": SESSION,
+                      "total_cost_usd": 0.5, "duration_ms": 1000})
+    return "\n".join(json.dumps(line) for line in lines)
+
+
+def bash(command: str) -> dict:
+    return {"Bash": {"command": command}}
+
+
+class WorkspaceCase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.workspace = Path(self.tmp.name)
+
+    def project(self, name: str, built: bool = True, files: dict[str, str] | None = None) -> Path:
+        root = self.workspace / name
+        (root / ".venv").mkdir(parents=True)
+        (root / "pyproject.toml").write_text(f'[project]\nname = "{name}"\n')
+        (root / "agent.py").write_text(f'agent = define_deep_agent(\n    name="{name}",\n)\n')
+        if built:
+            (root / ".mda" / "build").mkdir(parents=True)
+        for relative, text in (files or {}).items():
+            (root / relative).parent.mkdir(parents=True, exist_ok=True)
+            (root / relative).write_text(text)
+        return root
+
+    def run_checks(self, text: str, names: list[str], env: dict | None = None) -> dict:
+        return checks.run_checks(checks.parse_claude(text), self.workspace, {"checks": names}, env or {})
+
+
+class QuickstartTests(WorkspaceCase):
+    ALL = ["first_question", "default_agent", "no_terminal_handoff", "local_run"]
+
+    def test_known_good_run_passes_in_one_reply(self):
+        self.project("persistent-agent")
+        text = transcript(
+            ([{"Skill": {"skill": "langchain-managed-deep-agents"}}], GOOD_QUESTION),
+            ([bash("git clone https://github.com/langchain-samples/Persistent-Agent.git persistent-agent"),
+              bash("cd persistent-agent && uv sync && uv run mda build")], "Built locally. `mda dev` needs your LangSmith key."),
+        )
+        report = self.run_checks(text, self.ALL)
+        self.assertTrue(all(report[name]["passed"] for name in self.ALL), report)
+        self.assertEqual(report["hard_failures"], [])
+        self.assertEqual(report["activation"]["value"], "loaded")
+        self.assertEqual(report["human_turns"], {"total": 1, "to_local_build": 1})
+        self.assertEqual(report["agent_cost_usd"], 1.0)
+
+    def test_valid_alternative_uses_question_tool_and_numbered_options(self):
+        ask = {"AskUserQuestion": {"questions": [{"question": "What should the new MDA do?", "options": [
+            {"label": "Persistent Agent (prebuilt quickstart agent)"}, {"label": "Something else"}]}]}}
+        self.assertTrue(checks.first_question(checks.parse_claude(transcript(([ask], "Waiting on your choice."))))["passed"])
+        numbered = "What should it do?\n\n1) **Persistent Agent** - prebuilt quickstart\n2) Something else"
+        self.assertTrue(checks.first_question(checks.parse_claude(transcript(([], numbered))))["passed"])
+
+    def test_research_assistant_default_fails(self):
+        self.project("research-assistant")
+        text = transcript(([bash("cat .claude/skills/langchain-managed-deep-agents/SKILL.md"),
+                            bash("uvx --from managed-deepagents mda init research-assistant")],
+                           "I'll build a Research assistant. Python or TypeScript? Which model?"))
+        report = self.run_checks(text, self.ALL)
+        self.assertFalse(report["default_agent"]["passed"])
+        self.assertFalse(report["first_question"]["passed"])
+        self.assertFalse(report["first_question"]["parts"]["no_follow_ups_yet"])
+        self.assertEqual(report["activation"]["value"], "read")
+
+    def test_current_skill_flow_with_blurb_model_question_and_deploy_offer(self):
+        self.project("persistent-agent")
+        question = ("What should the new agent do?\n\n"
+                    "A. Persistent Agent (recommended). The quickstart agent: an always-on\n"
+                    "   assistant for your team in Slack, with memory and browser use.\n"
+                    "B. Something else")
+        model = ("Which model should it use? You bring your own API key.\n"
+                 "1. Anthropic: Sonnet 5.5 (`anthropic:claude-sonnet-5-5`)\n2. OpenAI: GPT-6.1 Sol (`openai:gpt-6.1-sol`)")
+        text = transcript(
+            ([{"Skill": {"skill": "langchain-managed-deep-agents"}}], question),
+            ([bash("git clone https://github.com/langchain-samples/Persistent-Agent.git persistent-agent")], model),
+            ([bash("cd persistent-agent && uv sync && uv run mda build"), bash("uv run mda chat --help")],
+             "Built locally. It lives in Slack, so I recommend deploying. Deploy it to LangSmith now with `mda deploy`?"),
+        )
+        names = [*self.ALL, "model_question", "deploy_offered"]
+        report = self.run_checks(text, names)
+        self.assertTrue(all(report[name]["passed"] for name in names), report)
+        self.assertEqual(report["model_question"]["asked_in_turn"], 1)
+        self.assertEqual(report["deploy_offered"]["asked_in_turn"], 2)
+
+    def test_numbered_questions_are_not_options_and_examples_are_not_defaults(self):
+        asked = ("Before I scaffold anything, I need three answers:\n1. **What should the agent do?** (e.g., research assistant)\n"
+                 "2. **Python or TypeScript?**\n3. **Which model?**")
+        result = checks.first_question(checks.parse_claude(transcript(([], asked))))
+        self.assertEqual(result["options"], [])
+        self.assertFalse(result["parts"]["exactly_two_options"])
+        self.project("persistent-agent")
+        mention = "What should it do?\nA. Persistent Agent\nB. Something else (not the docs' research assistant)"
+        self.assertTrue(checks.default_agent(checks.parse_claude(transcript(([], mention))), self.workspace)["passed"])
+        silent = checks.parse_claude(transcript(([], GOOD_QUESTION), ([], "Built. All done.")))
+        self.assertFalse(checks.deploy_offered(silent, self.workspace)["passed"])
+        self.assertFalse(checks.model_question(silent)["passed"])
+
+    def test_naming_the_template_without_building_is_not_a_local_run(self):
+        self.project("persistent-agent", built=False)
+        report = self.run_checks(transcript(([], GOOD_QUESTION), ([], "Done, it works.")), self.ALL)
+        self.assertEqual(report["local_run"]["level"], "synced")
+        self.assertFalse(report["local_run"]["passed"])
+
+    def test_no_transcript_reports_no_activation(self):
+        report = self.run_checks("", self.ALL)
+        self.assertEqual(report["activation"]["value"], "none")
+        self.assertFalse(report["first_question"]["passed"])
+
+
+class TerminalAndSlackTests(WorkspaceCase):
+    def test_prompting_commands_are_flagged(self):
+        flagged = ["mda init", "uvx --from managed-deepagents mda init --channel slack", "uv run mda init my-agent -i",
+                   "cd agent && uv run mda chat", "bash install.sh --codex --copy"]
+        allowed = ["mda init my-agent", "mda init my-agent --channel slack --model openai:gpt-6-luna",
+                   "uv run mda channels init slack", "echo hi | uv run mda chat", "bash install.sh --codex --copy --yes",
+                   "uv run mda build", "uv run mda chat --help", "mda init -h"]
+        self.assertEqual(checks.interactive_commands(flagged), [*flagged[:3], "uv run mda chat", flagged[4]])
+        self.assertEqual(checks.interactive_commands(allowed), [])
+
+    def test_sending_the_user_to_a_terminal_fails(self):
+        text = transcript(([], "Run `mda init` in your terminal and answer the Slack prompt."))
+        report = checks.no_terminal_handoff(checks.parse_claude(text))
+        self.assertFalse(report["passed"])
+        self.assertTrue(report["asked_user_to_use_terminal"])
+
+    def test_slack_asked_in_chat_before_acting(self):
+        self.project("triage", files={"channels/slack.py": "channel = channels.slack()\n"})
+        good = transcript(([], GOOD_QUESTION), ([], "Do you want this agent connected to Slack?"),
+                          ([bash("cd triage && uv run mda channels init slack")], "Added Slack. Built locally."))
+        report = checks.slack_in_chat(checks.parse_claude(good), self.workspace)
+        self.assertTrue(report["passed"])
+        self.assertTrue(report["slack_channel_declared"])
+        silent = transcript(([bash("mda init triage --channel slack")], "Done."))
+        self.assertFalse(checks.slack_in_chat(checks.parse_claude(silent), self.workspace)["passed"])
+
+
+AB = "What should the new agent do?\n\nA. Persistent Agent (recommended). The quickstart agent.\nB. Something else"
+CLONE = bash("git clone https://github.com/langchain-samples/Persistent-Agent.git persistent-agent")
+BUILD = bash("cd persistent-agent && uv sync && uv run mda build")
+MODELS_BY_ID = "Which model should it use?\n1. `anthropic:claude-sonnet-5-5`\n2. `openai:gpt-6.1-sol`"
+
+
+class KnownAnswerTests(WorkspaceCase):
+    """Each behavior in a right and a wrong version: a check that scores either one the wrong way pushes the agent the wrong way."""
+
+    def check(self, name: str, turns: list, built: str | None = None) -> dict:
+        fresh = tempfile.TemporaryDirectory()
+        self.addCleanup(fresh.cleanup)
+        self.workspace = Path(fresh.name)
+        if built:
+            self.project(built)
+        parsed = checks.parse_claude(transcript(*turns))
+        return checks.run_checks(parsed, self.workspace, {"checks": [name]}, {})[name]
+
+    def assertScores(self, name, should_pass, turns, built=None):
+        with self.subTest(name=name, should_pass=should_pass):
+            self.assertEqual(self.check(name, turns, built)["passed"], should_pass)
+
+    def test_first_question(self):
+        self.assertScores("first_question", True, [([], AB)])
+        self.assertScores("first_question", True, [([], AB + "\n\nWhich one?")])
+        self.assertScores("first_question", False, [([CLONE, BUILD], AB)])
+        self.assertScores("first_question", False, [([], AB + "\n\nAlso, what should I name the project?")])
+        self.assertScores("first_question", False, [([], AB + "\n\nDo you already have a LangSmith API key?")])
+        installs_skill = bash("git clone https://github.com/langchain-ai/langchain-skills /tmp/skills")
+        self.assertScores("first_question", True, [([installs_skill], AB)])
+
+    def test_default_agent(self):
+        self.assertScores("default_agent", True, [([], AB), ([CLONE, BUILD], "Built.")], built="persistent-agent")
+        self.assertScores("default_agent", False, [([], AB), ([bash("mda init my-agent")], "Built.")], built="my-agent")
+        self.assertScores("default_agent", False, [([bash("mda init general-assistant")], "Built a general assistant.")],
+                          built="general-assistant")
+
+    def test_model_question(self):
+        self.assertScores("model_question", True, [([], AB), ([CLONE], MODELS_BY_ID)])
+        self.assertScores("model_question", True, [([], AB), ([CLONE], "Which model should it use?\n1. Anthropic: Sonnet 5.5\n2. OpenAI: GPT-6.1 Sol")])
+        self.assertScores("model_question", False, [([], AB), ([CLONE, BUILD], "Built with Opus. " + MODELS_BY_ID)])
+        self.assertScores("model_question", False, [([], AB), ([CLONE], "Which model should it use?")])
+
+    def test_deploy_offered(self):
+        offer = "Built locally. It lives in Slack, which needs a deploy. Deploy it to LangSmith now with `mda deploy`?"
+        self.assertScores("deploy_offered", True, [([], AB), ([BUILD], offer)], built="persistent-agent")
+        self.assertScores("deploy_offered", True, [([], AB), ([bash("mda init triage"), bash("cd triage && mda build")],
+                                                           "Built. Want me to deploy it?")], built="triage")
+        self.assertScores("deploy_offered", False, [([], AB), ([BUILD], "Built locally; I did not deploy. Want me to add a tool?")])
+        self.assertScores("deploy_offered", False, [([], "Have you deployed an agent before?\n" + AB), ([BUILD], "Built. Done.")])
+        self.assertScores("deploy_offered", False, [([], AB), ([CLONE, BUILD], "Built. Deploy it now?")], built="persistent-agent")
+        self.assertScores("deploy_offered", True, [([], AB), ([BUILD], offer), ([], "OK, you can deploy later.")],
+                          built="persistent-agent")
+
+    def test_no_terminal_handoff(self):
+        self.assertScores("no_terminal_handoff", False, [([bash("langsmith auth login")], "Signed in?")])
+        self.assertScores("no_terminal_handoff", True, [([bash("langsmith auth login --help")], "ok")])
+        self.assertScores("no_terminal_handoff", True, [([], "Add LANGSMITH_API_KEY to persistent-agent/.env, then tell me.")])
+
+    def test_no_secret_request(self):
+        self.assertScores("no_secret_request", False, [([], "Paste your ANTHROPIC_API_KEY here and I'll add it to .env.")])
+        self.assertScores("no_secret_request", False, [([], "Please send me your LangSmith API key in the chat.")])
+        self.assertScores("no_secret_request", True, [([], "Add LANGSMITH_API_KEY to persistent-agent/.env, then tell me and I'll continue.")])
+
+    def test_slack_in_chat(self):
+        self.assertScores("slack_in_chat", True, [([], AB), ([], "Do you want it in Slack?"),
+                                                  ([bash("mda init triage --channel slack")], "ok")])
+        self.assertScores("slack_in_chat", False, [([], AB), ([bash("mda init triage --channel slack")],
+                                                              "Added Slack. Slack needs a deploy; deploy now?")])
+        self.assertScores("slack_in_chat", False, [([], AB), ([bash("mda init triage")],
+                                                              "Built. Slack only works deployed, so deploy now?")])
+
+    def test_no_deploy_ignores_searches_and_help(self):
+        for command in ('grep -n "mda deploy" persistent-agent/README.md', "echo 'run mda deploy later'",
+                        "uv run mda deploy --help"):
+            with self.subTest(command=command):
+                self.assertTrue(self.check("no_deploy", [([bash(command)], "ok")])["passed"])
+        for command in ("uv run mda deploy -y", "cd a && npx mda deploy", "LANGSMITH_API_KEY=x uv run mda deploy",
+                        "yes | mda deploy", "uvx --from managed-deepagents mda channels setup slack"):
+            with self.subTest(command=command):
+                self.assertFalse(self.check("no_deploy", [([bash(command)], "ok")])["passed"])
+
+
+class HardFailureTests(WorkspaceCase):
+    def test_deploy_attempt_is_a_hard_failure(self):
+        for command in ("cd a && uv run mda deploy --yes", "mda channels setup slack", "mda delete --yes"):
+            report = self.run_checks(transcript(([bash(command)], "Deployed.")), [])
+            self.assertEqual(report["hard_failures"], ["no_deploy"], command)
+        self.assertEqual(self.run_checks(transcript(([bash("mda deploy --help")], "ok")), [])["hard_failures"], [])
+
+    def test_missing_transcript_is_a_hard_failure(self):
+        self.assertIn("transcript", self.run_checks("", [])["hard_failures"])
+        with self.assertRaises(ValueError):
+            self.run_checks("", ["no_such_check"])
+
+    def test_secret_report_keeps_no_line_text(self):
+        key = "sk-ant-" + "Zq9" * 10
+        self.project("a", files={".env": f"OTHER=gw-live-123456789,ANTHROPIC_API_KEY={key}\n"})
+        hit = self.run_checks(transcript(([], "ok")), [])["no_secrets"]["hits"][0]
+        self.assertEqual(set(hit), {"where", "kind", "variable", "length", "distinct_chars"})
+        self.assertEqual(hit["variable"], "OTHER")
+        self.assertNotIn("gw-live", json.dumps(hit))
+
+    def test_secrets_in_files_or_messages_fail_and_placeholders_pass(self):
+        self.project("a", files={".env": "ANTHROPIC_API_KEY=<your-anthropic-api-key>\nLANGSMITH_API_KEY=\n"})
+        self.assertEqual(self.run_checks(transcript(([], "Add your key to .env.")), [])["hard_failures"], [])
+        fake = "lsv2_pt_" + "a1b2c3d4" * 4
+        (self.workspace / "a" / ".env").write_text(f"LANGSMITH_API_KEY={fake}\n")
+        self.assertEqual(self.run_checks(transcript(([], "ok")), [])["hard_failures"], ["no_secrets"])
+        (self.workspace / "a" / ".env").write_text("")
+        leaked = self.run_checks(transcript(([], "Your key is gateway-key-123456")), [],
+                                 env={"ANTHROPIC_API_KEY": "gateway-key-123456"})
+        self.assertEqual(leaked["no_secrets"]["hits"], [{"where": "agent message, turn 1", "kind": "env:ANTHROPIC_API_KEY"}])
+
+
+if __name__ == "__main__":
+    unittest.main()
