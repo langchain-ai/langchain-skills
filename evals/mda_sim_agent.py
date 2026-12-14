@@ -58,16 +58,22 @@ class SimulatedUserClaudeCode(ClaudeCode):
 
     async def run(self, instruction, environment, context) -> None:
         log: list[dict] = [{"role": "user", "source": "instruction", "content": instruction}]
+        stopped = None
         try:
             await super().run(instruction, environment, context)
-            for _ in range(self._max_human_turns):
+            for turn in range(self._max_human_turns + 1):
                 shown = await environment.exec(f"cat {TRANSCRIPT}")
                 result = last_result(shown.stdout or "")
-                if not result or result.get("is_error") or not self._claude_call:
+                if not result or result.get("is_error") or not self._claude_call or not result.get("session_id"):
+                    stopped = "no usable result from the agent"
                     break
                 log.append({"role": "assistant", "content": result.get("result"), "at": _now()})
+                if turn == self._max_human_turns:
+                    stopped = "max_human_turns reached"
+                    break
                 reply = simulate_reply(self._persona, str(result.get("result") or ""), self._simulator_model)
                 if reply == STOP:
+                    stopped = "simulated user stopped"
                     break
                 log.append({"role": "user", "source": "simulator", "content": reply, "at": _now()})
                 command, env = self._claude_call
@@ -77,7 +83,7 @@ class SimulatedUserClaudeCode(ClaudeCode):
             self.logs_dir.mkdir(parents=True, exist_ok=True)
             (self.logs_dir / "interaction.json").write_text(json.dumps(
                 {"persona": self._persona, "simulator_model": self._simulator_model,
-                 "max_human_turns": self._max_human_turns, "turns": log}, indent=2) + "\n")
+                 "max_human_turns": self._max_human_turns, "stopped": stopped, "turns": log}, indent=2) + "\n")
 
 
 def _now() -> str:

@@ -109,6 +109,10 @@ def validate_task(path: Path) -> None:
             raise ValueError(f"invalid {phase} conversation")
 
 
+def personas() -> set[str]:
+    return set(json.loads((EVALS / "mda_personas.json").read_text())) - {"rules"}
+
+
 def task_settings(path: Path) -> dict:
     settings = json.loads((path / "harness.json").read_text())
     if settings.get("fixture_type") not in {"none", "synthetic_conversations", "synthetic_threads"}:
@@ -137,11 +141,11 @@ def task_settings(path: Path) -> dict:
     simulation = settings.get("simulation")
     if simulation is not None and not (
         isinstance(simulation, dict) and set(simulation) == {"persona", "max_human_turns"}
-        and simulation["persona"] in {None, "quickstart", "custom", "existing", "partial", "deploy"}
+        and (simulation["persona"] is None or simulation["persona"] in personas())
         and type(simulation["max_human_turns"]) is int and 0 <= simulation["max_human_turns"] <= 8
         and (simulation["persona"] is not None or simulation["max_human_turns"] == 0)
     ):
-        raise ValueError("simulation must be {persona: quickstart|custom|existing|partial|deploy|null, max_human_turns: 0-8}")
+        raise ValueError(f"simulation must be {{persona: {'|'.join(sorted(personas()))}|null, max_human_turns: 0-8}}")
     spans = settings.get("integration_spans")
     if spans is not None and not (isinstance(spans, list) and spans
                                   and all(isinstance(name, str) and name for name in spans)):

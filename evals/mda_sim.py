@@ -62,7 +62,8 @@ def simulate_reply(persona: str, agent_message: str, model: str = SIMULATOR_MODE
 
     response = anthropic.Anthropic().messages.create(
         model=model,
-        max_tokens=256,
+        # Haiku 5.5 thinks by default and thinking counts against max_tokens, so leave room for both.
+        max_tokens=1024,
         output_config={"effort": "low"},
         system=system_prompt(persona),
         messages=[{"role": "user", "content": f"<assistant_message>\n{agent_message}\n</assistant_message>"}],
@@ -70,4 +71,6 @@ def simulate_reply(persona: str, agent_message: str, model: str = SIMULATOR_MODE
     if response.stop_reason == "refusal":
         return STOP
     text = " ".join(block.text for block in response.content if block.type == "text").strip()
+    if not text and response.stop_reason == "max_tokens":
+        raise RuntimeError("simulated user ran out of tokens before replying")
     return text.splitlines()[0].strip() if text else STOP
