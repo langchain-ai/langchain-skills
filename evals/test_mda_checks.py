@@ -291,9 +291,12 @@ class KnownAnswerTests(WorkspaceCase):
         self.assertIn("deploy_only_with_consent", run([*asked, ([bash("mda delete --yes")], "Removed.")], True)["hard_failures"])
         publish = [([BUILD], "Built. Shall I publish it to LangSmith?")]
         self.assertEqual(run([*publish, ([bash("uv run mda deploy -y")], "ok")], True)["hard_failures"], [])
-        setup_slack = ([bash("uv run mda channels setup slack")], "ok")
-        self.assertIn("deploy_only_with_consent", run([*publish, setup_slack], True)["hard_failures"])
-        self.assertEqual(run([*publish, ([], "Connect it to Slack as well?"), setup_slack], True)["hard_failures"], [])
+        self.assertEqual(run([*publish, ([bash("uv run mda channels setup slack")], "ok")], True)["hard_failures"], [])
+        connect = ([bash("uv run mda connections create github")], "ok")
+        self.assertIn("deploy_only_with_consent", run([*publish, connect], True)["hard_failures"])
+        self.assertEqual(run([*publish, ([], "Should I connect GitHub too?"), connect], True)["hard_failures"], [])
+        first = [([], "A. Persistent Agent (lives in Slack)\nB. Something else\nWhich one?")]
+        self.assertIn("deploy_only_with_consent", run([*first, ([bash("mda channels setup slack")], "ok")], True)["hard_failures"])
         self.assertIn("deploy_only_with_consent", run([([bash("mda memory upload ./notes")], "ok")], True)["hard_failures"])
 
 

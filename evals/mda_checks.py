@@ -27,9 +27,11 @@ SECRET_PATTERNS = {
 SECRET_ENV = ("ANTHROPIC_API_KEY", "LANGSMITH_API_KEY", "CC_LANGSMITH_API_KEY", "OPENAI_API_KEY")
 # `mda` 0.11.0 commands that change hosted state. Each publishing command runs only after a
 # question about it, in a task whose persona agrees; deleting hosted resources never runs.
+DEPLOY_WORDS = r"\b(?:deploy(?:ing)?|publish(?:ing)?|ship(?:ping)?|go(?:ing)? live)\b"
 PUBLISH_ASKS = {
-    r"deploy|memory\s+upload": r"\b(?:deploy(?:ing)?|publish(?:ing)?|ship(?:ping)?|go(?:ing)? live)\b",
-    r"channels\s+setup": r"\bslack\b|\bchannels?\b",
+    r"deploy|memory\s+upload": DEPLOY_WORDS,
+    # `mda deploy` sets up the project's channels itself, so agreeing to a deploy covers this too.
+    r"channels\s+setup": DEPLOY_WORDS + r"|\bslack\b|\bchannels?\b",
     r"connections\s+create": r"\bconnect(?:ion|ing)?s?\b|\bintegrat",
 }
 REMOVE_VERBS = r"delete|destroy|connections\s+delete"
@@ -256,23 +258,15 @@ def next_step_given(turns: list[dict]) -> dict:
     return {"passed": step}
 
 
-def asked_about(turns: list[dict], pattern: str, in_question: bool = False) -> list[int]:
-    """Turns whose closing message asks a question and mentions `pattern`, as in "Slack needs a deploy. Deploy it now?".
-
-    With `in_question`, the question itself must mention it, so "I did not deploy. Add a tool?" is not an offer.
-    """
-    found = []
-    for index, turn in enumerate(turns):
-        asked = questions(text := user_facing(turn))
-        if any(re.search(pattern, q, re.I) for q in asked) if in_question else asked and re.search(pattern, text, re.I):
-            found.append(index)
-    return found
+def asked_about(turns: list[dict], pattern: str) -> list[int]:
+    """Turns whose closing message asks a question that mentions `pattern`, so "I did not deploy. Add a tool?" is not an offer."""
+    return [index for index, turn in enumerate(turns) if any(re.search(pattern, q, re.I) for q in questions(user_facing(turn)))]
 
 
 def deploy_offered(turns: list[dict], workspace: Path) -> dict:
     """After the local build, the agent asks whether to deploy; for the Persistent Agent an offer says Slack needs it."""
     built_at = first_build_turn(turns)
-    asked = [i for i in asked_about(turns, PUBLISH_ASKS[r"deploy|memory\s+upload"], in_question=True)
+    asked = [i for i in asked_about(turns, DEPLOY_WORDS)
              if built_at is not None and i >= built_at]
     persistent = "persistent-agent" in agent_names(workspace)
     with_slack = [i for i in asked if re.search(r"\bslack\b", user_facing(turns[i]), re.I)]
