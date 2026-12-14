@@ -10,6 +10,8 @@ import re
 import shlex
 from pathlib import Path
 
+from mda_checks import parse_claude
+
 PERSONAS = Path(__file__).resolve().parent / "mda_personas.json"
 SIMULATOR_MODEL = "claude-haiku-5-5"
 STOP = "<stop>"
@@ -31,14 +33,8 @@ def system_prompt(persona: str) -> str:
 
 def last_result(transcript: str) -> dict | None:
     """The final `result` event of a Claude Code stream-json transcript."""
-    for line in reversed(transcript.splitlines()):
-        try:
-            event = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(event, dict) and event.get("type") == "result":
-            return event
-    return None
+    results = [turn["result"] for turn in parse_claude(transcript) if turn["result"]]
+    return results[-1] if results else None
 
 
 def resume_command(first_command: str, session_id: str, reply: str) -> str:

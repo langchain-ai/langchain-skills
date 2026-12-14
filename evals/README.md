@@ -87,6 +87,16 @@ agent may name its service runs freely. Under that rule, a root run whose name
 differs from the turn roots counts as an unlinked service run. Agent targets
 require both `shared` and `service_runs`.
 
+Set `simulation: {"persona": "<name>", "max_human_turns": <0-8>}` for a
+multi-turn task in which a simulated user answers the agent (the `mda-*`
+tasks, `claude-code` profiles only). After the agent's first turn, the runner
+sends the agent's last message to a small model playing the persona from
+`mda_personas.json`, resumes the same Claude Code session with the reply, and
+stops when the persona replies `<stop>` or the turn limit is reached. The
+simulated user's words are written only to the host-side
+`agent/interaction.json`; `stage_run` copies `mda_checks.py` into the task's
+`tests/`, and those checks read only the coding agent's side.
+
 Set `target_dataset: true` for a task in which the agent creates a dataset.
 `prepare` then passes a per-trial name as `TARGET_DATASET_NAME`, the task
 directory must hold `expected.json`, and cleanup deletes that dataset.
