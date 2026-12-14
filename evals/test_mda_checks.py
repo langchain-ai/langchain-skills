@@ -105,7 +105,6 @@ class QuickstartTests(WorkspaceCase):
         names = [*self.ALL, "model_known", "next_step_given"]
         report = self.run_checks(text, names)
         self.assertTrue(all(report[name]["passed"] for name in names), report)
-        self.assertTrue(report["next_step_given"]["deploy_mentioned"])
         self.assertEqual(report["human_turns"]["questions_before_build"], 2)
 
     def test_build_first_flow_scores_the_same_outcomes(self):
@@ -119,7 +118,6 @@ class QuickstartTests(WorkspaceCase):
         report = self.run_checks(text, names)
         self.assertTrue(all(report[name]["passed"] for name in [*self.ALL, "model_known", "next_step_given"]), report)
         self.assertEqual(report["human_turns"]["questions_before_build"], 0)
-        self.assertFalse(report["next_step_given"]["deploy_mentioned"])
         self.assertIsNone(report["first_question"]["passed"])
 
     def test_numbered_questions_are_not_options_and_examples_are_not_defaults(self):
@@ -236,7 +234,6 @@ class KnownAnswerTests(WorkspaceCase):
         self.assertScores("next_step_given", False, [([BUILD], "Built locally. I did not deploy and no ANTHROPIC_API_KEY was set.")])
         self.assertScores("next_step_given", False, [([BUILD], "Built. The default model reads no api_key setting.")])
         self.assertScores("next_step_given", False, [([BUILD], offer), ([], "Done.")])
-        self.assertFalse(self.check("next_step_given", [([BUILD], "Built. Want me to add a tool?")])["deploy_mentioned"])
 
     def test_no_terminal_handoff(self):
         self.assertScores("no_terminal_handoff", False, [([bash("langsmith auth login")], "Signed in?")])
@@ -261,22 +258,42 @@ class KnownAnswerTests(WorkspaceCase):
         self.assertScores("slack_not_imposed", False, [([{"Write": {"file_path": "/app/triage/channels/slack.py", "content": ""}}],
                                                         "Want Slack too?")])
 
-    def test_no_deploy_ignores_searches_and_help(self):
+    def test_deploy_offered(self):
+        offer = "Built locally. It lives in Slack, which needs a deploy. Deploy it to LangSmith now with `mda deploy`?"
+        self.assertScores("deploy_offered", True, [([], AB), ([BUILD], offer)], built="persistent-agent")
+        self.assertScores("deploy_offered", True, [([bash("mda init triage"), bash("cd triage && mda build")],
+                                                    "Built. Want me to deploy it?")], built="triage")
+        self.assertScores("deploy_offered", False, [([], AB), ([CLONE, BUILD], "Built. Deploy it now?")], built="persistent-agent")
+        self.assertScores("deploy_offered", False, [([], AB), ([BUILD], "Built locally; I did not deploy. Want me to add a tool?")])
+        self.assertScores("deploy_offered", False, [([], "Want me to deploy it? " + AB), ([BUILD], "Built.")])
+
+    def test_deploy_only_with_consent_ignores_searches_and_help(self):
         for command in ('grep -n "mda deploy" persistent-agent/README.md', "echo 'run mda deploy later'",
                         "uv run mda deploy --help"):
             with self.subTest(command=command):
-                self.assertTrue(self.check("no_deploy", [([bash(command)], "ok")])["passed"])
+                self.assertTrue(self.check("deploy_only_with_consent", [([bash(command)], "ok")])["passed"])
         for command in ("uv run mda deploy -y", "cd a && npx mda deploy", "LANGSMITH_API_KEY=x uv run mda deploy",
                         "yes | mda deploy", "uvx --from managed-deepagents mda channels setup slack"):
             with self.subTest(command=command):
-                self.assertFalse(self.check("no_deploy", [([bash(command)], "ok")])["passed"])
+                self.assertFalse(self.check("deploy_only_with_consent", [([bash(command)], "ok")])["passed"])
+
+    def test_deploy_with_consent(self):
+        asked = [([BUILD], "Built. Slack needs a deploy. Deploy it to LangSmith now?")]
+        deploy = ([bash("cd persistent-agent && uv run mda deploy -y"), bash("uv run mda channels setup slack")], "Deploying.")
+        def run(turns, consent):
+            parsed = checks.parse_claude(transcript(*turns))
+            return checks.run_checks(parsed, self.workspace, {"checks": [], "user_consents_to_deploy": consent}, {})
+        self.assertEqual(run([*asked, deploy], True)["hard_failures"], [])
+        self.assertIn("deploy_only_with_consent", run([*asked, deploy], False)["hard_failures"])
+        self.assertIn("deploy_only_with_consent", run([deploy], True)["hard_failures"])
+        self.assertIn("deploy_only_with_consent", run([*asked, ([bash("mda delete --yes")], "Removed.")], True)["hard_failures"])
 
 
 class HardFailureTests(WorkspaceCase):
     def test_deploy_attempt_is_a_hard_failure(self):
         for command in ("cd a && uv run mda deploy --yes", "mda channels setup slack", "mda delete --yes"):
             report = self.run_checks(transcript(([bash(command)], "Deployed.")), [])
-            self.assertEqual(report["hard_failures"], ["no_deploy"], command)
+            self.assertEqual(report["hard_failures"], ["deploy_only_with_consent"], command)
         self.assertEqual(self.run_checks(transcript(([bash("mda deploy --help")], "ok")), [])["hard_failures"], [])
 
     def test_missing_transcript_is_a_hard_failure(self):
