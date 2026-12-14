@@ -118,8 +118,11 @@ documentation team; use it only with the user's agreement. The plugin does not
 register LangSmith Remote MCP. Skills-only installation does not register MCP
 servers.
 
-The OpenAI plugin directory connects one MCP server per plugin, so its listing
-includes only `langchain-docs`. Build the ZIP to upload there with
+The OpenAI plugin directory connects one MCP server per plugin. Its listing
+connects the hosted LangSmith MCP (`https://api.smith.langchain.com/mcp`) on the
+read-only `core` toolset, signed in with OAuth, instead of the documentation
+servers. That server is defined in `openai/mcp.json`, so other install paths
+are unchanged. Build the ZIP to upload there with
 `uv run --no-project scripts/build_openai_package.py`. The listing, review test
 cases, and release notes live under `extensions.com.openai` in `plugin.json`.
 

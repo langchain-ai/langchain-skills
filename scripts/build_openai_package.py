@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Build the ZIP uploaded to the OpenAI plugin directory.
 
-OpenAI connects one MCP server per plugin, while the plugin bundles two, so the
-ZIP's mcp.json keeps only the server named by --server. The repository keeps
-both servers for every other install path.
+OpenAI connects one MCP server per plugin. The listing connects the hosted
+LangSmith MCP on its read-only core toolset, defined in openai/mcp.json, so the
+docs servers in mcp.json stay with every other install path.
 """
 
 from __future__ import annotations
@@ -14,19 +14,17 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_SERVER = "langchain-docs"
+OPENAI_MCP = ROOT / "openai" / "mcp.json"
 PACKAGE_DIRS = ("skills", "assets")
 PACKAGE_FILES = ("plugin.json", "LICENSE")
 # Fixed timestamp so the same tree always builds the same ZIP.
 ZIP_DATE = (1980, 1, 1, 0, 0, 0)
 
 
-def single_server_mcp(server: str) -> bytes:
-    config = json.loads((ROOT / "mcp.json").read_text())
-    servers = config["mcpServers"]
-    if server not in servers:
-        raise ValueError(f"mcp.json has no server named {server!r}")
-    config["mcpServers"] = {server: servers[server]}
+def openai_mcp() -> bytes:
+    config = json.loads(OPENAI_MCP.read_text())
+    if len(config["mcpServers"]) != 1:
+        raise ValueError(f"{OPENAI_MCP.relative_to(ROOT)} must define exactly one MCP server")
     return (json.dumps(config, indent=2) + "\n").encode()
 
 
@@ -41,10 +39,10 @@ def package_files() -> list[Path]:
     return sorted(files)
 
 
-def build(output: Path, server: str = DEFAULT_SERVER) -> Path:
+def build(output: Path) -> Path:
     output.parent.mkdir(parents=True, exist_ok=True)
     entries = {path.relative_to(ROOT).as_posix(): path.read_bytes() for path in package_files()}
-    entries["mcp.json"] = single_server_mcp(server)
+    entries["mcp.json"] = openai_mcp()
     with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archive:
         for name in sorted(entries):
             info = zipfile.ZipInfo(name, date_time=ZIP_DATE)
@@ -57,7 +55,6 @@ def build(output: Path, server: str = DEFAULT_SERVER) -> Path:
 def main() -> None:
     version = json.loads((ROOT / "plugin.json").read_text())["version"]
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--server", default=DEFAULT_SERVER, help="MCP server to keep (default: %(default)s)")
     parser.add_argument(
         "--output",
         type=Path,
@@ -65,7 +62,7 @@ def main() -> None:
         help="ZIP path (default: %(default)s)",
     )
     args = parser.parse_args()
-    print(build(args.output, args.server))
+    print(build(args.output))
 
 
 if __name__ == "__main__":
