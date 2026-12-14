@@ -40,7 +40,9 @@ class SharedProjectPlugin(LangSmithPlugin):
         if str(project.get("reference_dataset_id")) != str(self._dataset_id):
             raise RuntimeError(
                 "shared trace project must reference the harness dataset; "
-                "choose a dataset-linked experiment project"
+                "choose a dataset-linked experiment project "
+                f"(project references {project.get('reference_dataset_id')}, "
+                f"plugin resolved {self.dataset_name!r} to {self._dataset_id})"
             )
         name = project.get("name")
         if not isinstance(name, str) or not name:

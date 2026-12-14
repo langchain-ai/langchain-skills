@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Checks for the Managed Agents onboarding tasks (`mda-*`).
 
-Standard library only, so it can run inside a task's sandbox as well as on the
-host. Every check reads the coding agent's side of the trajectory and the
-workspace. Text typed by the simulated user is never an input.
+Standard library only: `stage_run` copies this file into each staged task's
+`tests/`, so it runs inside the sandbox as well as on the host. Every check
+reads the coding agent's side of the trajectory and the workspace. Text typed
+by the simulated user is never an input.
 """
 
 from __future__ import annotations

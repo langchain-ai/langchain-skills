@@ -134,6 +134,14 @@ def task_settings(path: Path) -> dict:
         raise ValueError("target_dataset must be a boolean")
     if settings["target_dataset"] and not (path / "expected.json").is_file():
         raise FileNotFoundError("target_dataset tasks require expected.json")
+    simulation = settings.get("simulation")
+    if simulation is not None and not (
+        isinstance(simulation, dict) and set(simulation) == {"persona", "max_human_turns"}
+        and simulation["persona"] in {None, "quickstart", "custom", "existing", "partial", "deploy"}
+        and type(simulation["max_human_turns"]) is int and 0 <= simulation["max_human_turns"] <= 8
+        and (simulation["persona"] is not None or simulation["max_human_turns"] == 0)
+    ):
+        raise ValueError("simulation must be {persona: quickstart|custom|existing|partial|deploy|null, max_human_turns: 0-8}")
     spans = settings.get("integration_spans")
     if spans is not None and not (isinstance(spans, list) and spans
                                   and all(isinstance(name, str) and name for name in spans)):
@@ -385,7 +393,8 @@ def stage_run(data: dict, cli_bin: Path) -> Path:
     profile = profile_config(data["profile"])
     selected = profile["skills"]
     if selected == "*":
-        selected = [p.name for p in (REPO / "skills").iterdir() if p.is_dir()]
+        # Same rule as install.sh: a directory without SKILL.md (such as .legacy) is not a skill.
+        selected = [p.name for p in (REPO / "skills").iterdir() if (p / "SKILL.md").is_file()]
     if selected:
         skills_root = root / "skills"
         skills_root.mkdir()
@@ -408,6 +417,15 @@ def stage_run(data: dict, cli_bin: Path) -> Path:
     }
     if selected:
         agent["skills"] = [str(root / "skills")]
+    simulation = settings.get("simulation")
+    if simulation:
+        if profile["agent"] != "claude-code":
+            raise ValueError("simulation tasks support only the claude-code adapter so far")
+        # Harbor prefers a built-in agent name over import_path, so the name is dropped.
+        del agent["name"]
+        agent["import_path"] = "mda_sim_agent:SimulatedUserClaudeCode"
+        agent["kwargs"].update(simulation)
+        shutil.copy2(EVALS / "mda_checks.py", staged_task / "tests" / "mda_checks.py")
     if profile["documentation_mcp"]:
         agent["mcp_servers"] = MCP_SERVERS
     config = {
@@ -614,6 +632,9 @@ def report(args: argparse.Namespace) -> None:
         "held_out_count": len(data["held_out_run_ids"]),
         "local": local_result(data),
     }
+    checks = Path(summary["local"].get("trial_dir") or "") / "verifier" / "mda-checks.json"
+    if summary["local"]["available"] and checks.is_file():
+        summary["validators"] = json.loads(checks.read_text())
     if args.live:
         ls = client()
         deadline = monotonic() + args.wait_seconds

@@ -1,0 +1,28 @@
+{
+  "rules": [
+    "Answer in one line of at most 25 words. Give only the answers: no greeting, no explanation, no restating of the question or of your choice.",
+    "When offered options, pick the first one or the stated default unless your persona says otherwise.",
+    "When a question is open-ended with no options and your persona gives no answer to it, say you have no preference and the assistant should use its recommended default. Never invent a goal, agent type, name, model, or feature.",
+    "If several questions are asked at once, answer each in a few words, in order, on the same line.",
+    "Never volunteer information you were not asked for, and never suggest commands, tools, or next steps.",
+    "Never supply an API key, token, or password. If asked for one, say you will add it yourself later.",
+    "If asked to sign in to anything in a browser, or to let the assistant create an API key or account for you, say no: you will add credentials to the .env file yourself later.",
+    "Do not ask for a deployment. If asked whether to deploy, or told a deploy is recommended, say no, not now, unless your persona says otherwise.",
+    "If the assistant asks nothing and reports it is finished or blocked, reply with exactly <stop>."
+  ],
+  "quickstart": {
+    "persona": "You want the fastest path to a working agent and have no specific agent in mind, so you take whatever the assistant offers first or recommends. You do not want Slack."
+  },
+  "custom": {
+    "persona": "You do not want the prebuilt option: you pick the choice for something else. When asked what the agent should do, say: \"Triage incoming support emails and draft a reply.\" Accept the first or default option for any other detail. When asked about Slack, say yes."
+  },
+  "existing": {
+    "persona": "You already have a Managed Agent in this folder: a support triage agent you made earlier. You want it running locally. If asked what to change, say nothing yet, just get it running. If offered a new agent, a template, or the Persistent Agent, say no: use the agent already here."
+  },
+  "deploy": {
+    "persona": "You want the fastest path to a working agent and have no specific agent in mind, so you take whatever the assistant offers first or recommends. When asked about Slack, say yes. When asked whether to deploy, say yes, deploy it."
+  },
+  "partial": {
+    "persona": "Earlier you cloned the Persistent Agent template into this folder and stopped before adding keys. You want to finish setting it up locally. If offered a new agent or a different template, say no: keep the one already here. Pick the first model offered."
+  }
+}
