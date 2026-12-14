@@ -246,7 +246,8 @@ def next_step_given(turns: list[dict]) -> dict:
     """The closing message leaves the user a concrete next step. Mentioning deploy is reported, not required."""
     closing = next((text for text in map(user_facing, reversed(turns)) if text.strip()), "")
     sentences = [s for line in closing.splitlines() for s in re.split(r"(?<=[.!?])\s+", line) if s.strip()]
-    step = any(NEXT_STEP.search(s) and not NEGATED.search(s) for s in sentences) or bool(questions(closing))
+    # A negation before the match ("I did not deploy") is a statement; one after it ("add X; without it ...") is not.
+    step = any((m := NEXT_STEP.search(s)) and not NEGATED.search(s[:m.start()]) for s in sentences) or bool(questions(closing))
     return {"passed": step, "deploy_mentioned": bool(re.search(r"\bdeploy", closing, re.I))}
 
 

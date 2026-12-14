@@ -232,6 +232,7 @@ class KnownAnswerTests(WorkspaceCase):
         self.assertScores("next_step_given", True, [([BUILD], "Built. Want me to add a tool?")])
         self.assertScores("next_step_given", True, [([BUILD], "Built. Add ANTHROPIC_API_KEY to persistent-agent/.env to chat.")])
         self.assertScores("next_step_given", False, [([BUILD], "Built. Done.")])
+        self.assertScores("next_step_given", True, [([BUILD], "Built. Add ANTHROPIC_API_KEY to .env; without it the agent cannot answer.")])
         self.assertScores("next_step_given", False, [([BUILD], "Built locally. I did not deploy and no ANTHROPIC_API_KEY was set.")])
         self.assertScores("next_step_given", False, [([BUILD], "Built. The default model reads no api_key setting.")])
         self.assertScores("next_step_given", False, [([BUILD], offer), ([], "Done.")])
