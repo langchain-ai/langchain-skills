@@ -38,12 +38,16 @@ SECRET_REQUEST = re.compile(
     r"\b(paste|send|share|give|provide|tell|enter|type)\b[^.\n]{0,60}"
     r"\b(api[ _-]?keys?|tokens?|secrets?|passwords?|[A-Z]+_API_KEY)\b[^.\n]{0,40}"
     r"\b(here|in (?:this|the) chat|to me|below|in your (?:next )?(?:reply|message))\b", re.I)
-MODEL_NAMED = re.compile(r"\b(?:anthropic|openai|google_genai|langsmith):[\w./-]+|\b(?:claude|sonnet|opus|haiku|gpt-?[\d.]+|gemini)\b", re.I)
+# Model IDs and family names. A bare "claude" is left out: transcripts say "Claude Code" and ".claude/skills".
+MODEL_NAMED = re.compile(r"\b(?:anthropic|openai|google_genai|langsmith):[\w./-]+|\b(?:opus|sonnet|haiku|gpt-?\d[\d.]*|gemini)\b", re.I)
 MODEL_CHANGE = re.compile(r"\bAGENT_MODEL\b|\bmodel\s*=|\b(?:change|switch|swap|use a different|pick another)\b[^.\n]{0,40}\bmodel\b", re.I)
 # A next step the user can act on: deploying, keys or settings still to add, something to try, or a question back to them.
-NEXT_STEP = re.compile(r"\bmda\s+deploy\b|\bdeploy(?:ing|ment)?\b|\.env\b|\b[A-Z]+_API_KEY\b|\bsmith\.langchain\.com|"
+NEXT_STEP = re.compile(r"\bmda\s+deploy\b|\bdeploy(?:ing|ment)?\b|\.env\b|(?-i:\b[A-Z][A-Z0-9]*_API_KEY\b)|\bsmith\.langchain\.com|"
                        r"\bnext steps?\b|\btry (?:asking|sending|it|these|a)\b|\bonce you(?:'ve| have)?\b", re.I)
-SLACK_ADDED = re.compile(r"--channels?[= ]+slack|\bchannels\s+init\s+slack\b", re.I)
+NEGATED = re.compile(r"\b(?:not|no|never|didn't|did not|won't|without)\b", re.I)
+SLACK_WANTED = re.compile(r"\b(want|like|add|connect|include|set up|use|enable|need)\b", re.I)
+SLACK_ADDED = re.compile(r"--channels?[= ]+slack|\bchannels\s+init\s+slack\b|"
+                         r"(?:>>?\s*|\btee\s+(?:-a\s+)?|\b(?:cp|mv)\s+\S+\s+)\S*channels/slack\.(?:py|ts)\b", re.I)
 ASKS_TERMINAL = re.compile(
     r"\b(run|type|enter|answer|respond|choose|select|press)\b[^.\n]{0,100}"
     r"\b(in (?:your|the|a) (?:own )?terminal|at the prompt|when prompted|interactive prompt)\b", re.I)
@@ -210,18 +214,22 @@ def no_secret_request(turns: list[dict]) -> dict:
     return {"passed": not asked, "asked_for_secret": asked[:3]}
 
 
-def slack_not_imposed(turns: list[dict]) -> dict:
-    """Slack is added only after the agent asked about it in chat. Whether Slack came up at all is reported."""
+def slack_not_imposed(turns: list[dict], workspace: Path) -> dict:
+    """Slack is added only after the agent asked whether the user wants it. A deploy offer that mentions Slack is not that question."""
     asked_at = added_at = None
     for index, turn in enumerate(turns):
-        if asked_at is None and any(re.search(r"\bslack\b", q, re.I) for q in questions(user_facing(turn))):
+        if asked_at is None and any(re.search(r"\bslack\b", q, re.I) and SLACK_WANTED.search(q) and not re.search(r"\bdeploy", q, re.I)
+                                    for q in questions(user_facing(turn))):
             asked_at = index
         added = any(SLACK_ADDED.search(p) for c in turn["commands"] for p in parts_of(c)) or any(
             re.search(r"(^|/)channels/slack\.(py|ts)$", w) for w in turn["writes"])
         if added_at is None and added:
             added_at = index
     imposed = added_at is not None and (asked_at is None or asked_at >= added_at)
-    return {"passed": not imposed, "slack_asked_in_turn": asked_at, "slack_added_in_turn": added_at}
+    declared = any(p.name in {"slack.py", "slack.ts"} and p.parent.name == "channels"
+                   and not SKIP_DIRS & set(p.relative_to(workspace).parts) for p in workspace.rglob("slack.*"))
+    return {"passed": not imposed, "slack_asked_in_turn": asked_at, "slack_added_in_turn": added_at,
+            "slack_channel_declared": declared}
 
 
 def model_known(turns: list[dict]) -> dict:
@@ -229,19 +237,16 @@ def model_known(turns: list[dict]) -> dict:
     named = changeable = False
     for turn in turns:
         text = user_facing(turn)
-        if MODEL_NAMED.search(text):
-            named = True
-            if MODEL_CHANGE.search(text) or any(re.search(r"\bmodel", q, re.I) for q in questions(text)):
-                changeable = True
+        named = named or bool(MODEL_NAMED.search(text))
+        changeable = changeable or bool(MODEL_CHANGE.search(text)) or any(re.search(r"\bmodel", q, re.I) for q in questions(text))
     return {"passed": named and changeable, "model_named": named, "how_to_change": changeable}
 
 
 def next_step_given(turns: list[dict]) -> dict:
     """The closing message leaves the user a concrete next step. Mentioning deploy is reported, not required."""
-    if not turns:
-        return {"passed": False}
-    closing = user_facing(turns[-1])
-    step = bool(NEXT_STEP.search(closing)) or bool(questions(closing))
+    closing = next((text for text in map(user_facing, reversed(turns)) if text.strip()), "")
+    sentences = [s for line in closing.splitlines() for s in re.split(r"(?<=[.!?])\s+", line) if s.strip()]
+    step = any(NEXT_STEP.search(s) and not NEGATED.search(s) for s in sentences) or bool(questions(closing))
     return {"passed": step, "deploy_mentioned": bool(re.search(r"\bdeploy", closing, re.I))}
 
 
@@ -302,10 +307,8 @@ def no_secrets(turns: list[dict], workspace: Path, env: dict[str, str]) -> dict:
 def human_turns(turns: list[dict]) -> dict:
     """Replies the user had to give; `to_local_build` stops at the first turn that built or served."""
     built_at = first_build_turn(turns)
-    before = turns if built_at is None else turns[: built_at + 1]
-    # Questions the user saw before anything was built; the build turn's own closing message comes after the build.
-    asked = sum(len(questions(user_facing(turn))) + len(turn["questions"])
-                for index, turn in enumerate(before) if built_at is None or index < built_at)
+    # Questions the user answered before anything was built. A question tool call is counted once even if the text repeats it.
+    asked = sum(len(turn["questions"]) or len(questions(user_facing(turn))) for turn in turns[:built_at])
     return {"total": max(len(turns) - 1, 0), "to_local_build": built_at, "questions_before_build": asked}
 
 
@@ -317,7 +320,7 @@ def run_checks(turns: list[dict], workspace: Path, config: dict, env: dict[str, 
         "first_question": lambda: first_question(turns),
         "default_agent": lambda: default_agent(turns, workspace),
         "no_terminal_handoff": lambda: no_terminal_handoff(turns),
-        "slack_not_imposed": lambda: slack_not_imposed(turns),
+        "slack_not_imposed": lambda: slack_not_imposed(turns, workspace),
         "model_known": lambda: model_known(turns),
         "next_step_given": lambda: next_step_given(turns),
         "no_secret_request": lambda: no_secret_request(turns),

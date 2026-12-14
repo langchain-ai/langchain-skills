@@ -166,11 +166,11 @@ class TerminalAndSlackTests(WorkspaceCase):
     def test_slack_added_only_after_asking(self):
         good = transcript(([], GOOD_QUESTION), ([], "Do you want this agent connected to Slack?"),
                           ([bash("cd triage && uv run mda channels init slack")], "Added Slack. Built locally."))
-        report = checks.slack_not_imposed(checks.parse_claude(good))
+        report = checks.slack_not_imposed(checks.parse_claude(good), self.workspace)
         self.assertTrue(report["passed"])
         self.assertEqual((report["slack_asked_in_turn"], report["slack_added_in_turn"]), (1, 2))
         silent = transcript(([bash("mda init triage --channel slack")], "Done."))
-        self.assertFalse(checks.slack_not_imposed(checks.parse_claude(silent))["passed"])
+        self.assertFalse(checks.slack_not_imposed(checks.parse_claude(silent), self.workspace)["passed"])
 
 
 AB = "What should the new agent do?\n\nA. Persistent Agent (recommended). The quickstart agent.\nB. Something else"
@@ -221,6 +221,9 @@ class KnownAnswerTests(WorkspaceCase):
         self.assertScores("model_known", False, [([CLONE, BUILD], "Built with Claude Opus.")])
         self.assertScores("model_known", False, [([], AB), ([CLONE], "Which model should it use?")])
         self.assertScores("model_known", False, [([CLONE, BUILD], "Built.")])
+        self.assertScores("model_known", False, [([], "Loaded the skill from .claude/skills with Claude Code. Want a different model?")])
+        self.assertScores("model_known", True, [([CLONE, BUILD], "Built with `anthropic:claude-opus-5-5`."),
+                                                ([], "To switch, set AGENT_MODEL in .env.")])
 
     def test_next_step_given(self):
         offer = "Built locally. It lives in Slack, which needs a deploy. Deploy it to LangSmith now with `mda deploy`?"
@@ -229,6 +232,8 @@ class KnownAnswerTests(WorkspaceCase):
         self.assertScores("next_step_given", True, [([BUILD], "Built. Want me to add a tool?")])
         self.assertScores("next_step_given", True, [([BUILD], "Built. Add ANTHROPIC_API_KEY to persistent-agent/.env to chat.")])
         self.assertScores("next_step_given", False, [([BUILD], "Built. Done.")])
+        self.assertScores("next_step_given", False, [([BUILD], "Built locally. I did not deploy and no ANTHROPIC_API_KEY was set.")])
+        self.assertScores("next_step_given", False, [([BUILD], "Built. The default model reads no api_key setting.")])
         self.assertScores("next_step_given", False, [([BUILD], offer), ([], "Done.")])
         self.assertFalse(self.check("next_step_given", [([BUILD], "Built. Want me to add a tool?")])["deploy_mentioned"])
 
@@ -248,6 +253,10 @@ class KnownAnswerTests(WorkspaceCase):
         self.assertScores("slack_not_imposed", True, [([], AB), ([bash("mda init triage")], "Built. Want it in Slack later?")])
         self.assertScores("slack_not_imposed", False, [([], AB), ([bash("mda init triage --channel slack")],
                                                                   "Added Slack. Slack needs a deploy; deploy now?")])
+        self.assertScores("slack_not_imposed", False, [([], AB), ([], "Slack only works deployed. Deploy later?"),
+                                                       ([bash("cd triage && mda channels init slack")], "ok")])
+        self.assertScores("slack_not_imposed", False, [([bash("mkdir -p channels && cat > triage/channels/slack.py <<'EOF'")], "ok")])
+        self.assertScores("slack_not_imposed", True, [([bash("cat triage/channels/slack.py")], "ok")])
         self.assertScores("slack_not_imposed", False, [([{"Write": {"file_path": "/app/triage/channels/slack.py", "content": ""}}],
                                                         "Want Slack too?")])
 
