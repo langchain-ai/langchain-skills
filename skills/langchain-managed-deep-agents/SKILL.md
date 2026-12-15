@@ -68,8 +68,8 @@ before recommending an approach or writing project files (see
 Before scaffolding, ask only for choices the user hasn't already made: what
 should the agent do, Python or TypeScript, and which model should it use? For
 an undecided model, look up the current Anthropic, OpenAI, and Google examples
-in the language-specific MDA quickstart and offer them as choices. Ask about
-other capabilities only when the goal calls for them.
+in the language-specific Managed Agents quickstart and offer them as choices.
+Ask about other capabilities only when the goal calls for them.
 
 Check the official docs for requested capabilities and constraints before
 promising them. Summarize the agreed language, model, and capabilities, then
@@ -105,8 +105,8 @@ added or changed.
   deployment dashboard URL from the CLI or LangSmith. Never construct or guess
   either URL. For a local-only run, say it's local and don't give a deployed
   link.
-- **Offer optional next steps.** Point to the language-specific Managed Deep
-  Agents Slack guide without connecting Slack. If useful, link to the official
+- **Offer optional next steps.** Point to the language-specific "Connect a
+  Managed Agent to Slack" guide without connecting Slack. If useful, link to the official
   [Agent Server API quickstart](https://docs.langchain.com/langsmith/deployment-quickstart#5-test-the-api)
   for calling the deployment from code.
 - **Keep secrets out of code and commits.** Never fabricate, copy from other
