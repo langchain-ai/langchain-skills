@@ -167,9 +167,11 @@ current flags and settings.
   snapshot, or `environment/Dockerfile`. The package audit applies to this
   Environment too.
 
-Harbor forwards `LANGSMITH_PROJECT` into the trial but not the variables that
-address traces to a LangSmith agent. To send standalone Harness traces to an
-agent environment, set `LANGSMITH_PROJECT` to that environment's
+Harbor forwards `LANGSMITH_PROJECT` into the trial. Managed-agent Harbor evals
+also forward every shell-exportable key in the project `.env`, so variables that
+address traces to a LangSmith agent reach the trial when they are set there;
+check that file before the run. To send standalone Harness traces to an agent
+environment, set `LANGSMITH_PROJECT` to that environment's
 `tracer_session_name` (see `langchain-agent-tracing`).
 
 Recorded results still follow the run contract: treat `harbor_error` and other
