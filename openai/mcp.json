@@ -1,0 +1,21 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "langsmith": {
+      "type": "streamable-http",
+      "url": "https://api.smith.langchain.com/mcp?toolset=core",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://api.smith.langchain.com/oauth/authorize",
+            "tokenUrl": "https://api.smith.langchain.com/oauth/token",
+            "registrationUrl": "https://api.smith.langchain.com/oauth/register",
+            "resource": "https://api.smith.langchain.com/mcp",
+            "client": { "mode": "dcr" }
+          }
+        }
+      }
+    }
+  }
+}
