@@ -150,7 +150,7 @@ or TypeScript):
   `migrate`).
 - **Underlying library APIs:** When writing custom tools, middleware,
   subagents, or client code against Deep Agents, LangChain, LangGraph, or
-  LangSmith SDKs, use `langchain-reference` → `search_api`, then `get_symbol`
+  LangSmith SDKs, use `reference-langchain` → `search_api`, then `get_symbol`
   (or https://reference.langchain.com/llms.txt).
 - **Installed CLI and package:** Reconcile documentation against the project's
   installed version using `mda --help` and `mda <command> --help` (or
