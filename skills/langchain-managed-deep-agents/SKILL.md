@@ -1,6 +1,6 @@
 ---
 name: langchain-managed-deep-agents
-description: "Use when building, configuring, testing, migrating to, or deploying a LangSmith Managed Agent (called Managed Deep Agents in earlier docs) with the mda CLI (Python or TypeScript), or working from a LangSmith Studio export."
+description: "Use when building, configuring, testing, migrating to, or deploying a LangSmith Managed Agent (called Managed Deep Agents in earlier docs) with the mda CLI (standalone `mda` or `langsmith mda`; Python or TypeScript), or working from a LangSmith Studio export."
 ---
 
 # Managed Agents
@@ -10,7 +10,8 @@ docs and changelog entries call it Managed Deep Agents (MDA); the `mda` CLI and
 the `managed-deepagents` package keep that name. A managed agent can be built
 without code in LangSmith Studio or defined in code. This skill covers the code
 path: you author an agent as a project directory in Python or TypeScript and
-use the `mda` CLI to develop it locally and deploy it to LangSmith Agent
+use the `mda` CLI (standalone `mda`, or `langsmith mda` in the LangSmith CLI
+0.8.0 and later) to develop it locally and deploy it to LangSmith Agent
 Server, without building or operating the server stack yourself.
 
 Under the hood, Managed Agents runs the open-source Deep Agents harness (see
@@ -33,7 +34,7 @@ existing Managed Agents project.
 A user who wants a working agent without writing code can build it in
 LangSmith Studio instead (the docs' "Get started with Studio" guide). An agent
 built in Studio or Fleet can later be exported to a code project with
-`mda init --from`; export when the user needs custom tools or middleware, Git
+`mda init --from` (or `langsmith mda init --from`); export when the user needs custom tools or middleware, Git
 history, or local testing, and follow the docs' "Export a Studio agent" guide
 for the current flags and minimum CLI version.
 
@@ -149,12 +150,14 @@ or TypeScript):
   `migrate`).
 - **Underlying library APIs:** When writing custom tools, middleware,
   subagents, or client code against Deep Agents, LangChain, LangGraph, or
-  LangSmith SDKs, use `langchain-reference` → `search_api`, then `get_symbol`
+  LangSmith SDKs, use `reference-langchain` → `search_api`, then `get_symbol`
   (or https://reference.langchain.com/llms.txt).
 - **Installed CLI and package:** Reconcile documentation against the project's
-  installed version using `mda --help`, `mda <command> --help`, and the
-  installed `managed-deepagents` package source or types. When the docs and the
-  installed package disagree, trust `mda --help` and the installed package
+  installed version using `mda --help` and `mda <command> --help` (or
+  `langsmith mda --help` and `langsmith mda <command> --help` with the
+  LangSmith CLI), and the installed `managed-deepagents` package source or
+  types. When the docs and the installed package disagree, trust the CLI help
+  and the installed package
   types for what the local version supports, then the current docs.
 - **Offline fallback:** If you cannot reach the documentation MCP or web docs,
   say so explicitly, work from the installed CLI help and package source/types,
