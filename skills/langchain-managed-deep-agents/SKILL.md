@@ -65,16 +65,25 @@ before recommending an approach or writing project files (see
 
 ### Starting a new agent
 
-Before scaffolding, ask only for choices the user hasn't already made: what
-should the agent do, Python or TypeScript, and which model should it use? For
-an undecided model, look up the current Anthropic, OpenAI, and Google examples
-in the language-specific MDA quickstart and offer them as choices. Ask about
-other capabilities only when the goal calls for them.
+Before starting a new project, ask these questions together if the user hasn't
+already answered them:
 
-Check the official docs for requested capabilities and constraints before
-promising them. Summarize the agreed language, model, and capabilities, then
-follow the quickstart and only the guides those choices require. Omit files
-and features the user didn't ask for.
+1. Do you want to follow the quickstart or build your own Managed Agent?
+2. Do you want to use the default model or bring your own?
+
+Wait until both choices are clear before running setup commands or writing
+project files. A quickstart link is a documentation reference, not a choice to
+follow the quickstart. Don't ask again about a choice the user already made.
+
+If the user chooses the quickstart, follow the guide they chose. If they want
+to build their own Managed Agent, ask what it should do and whether they
+prefer Python or TypeScript, if not already specified. Use the quickstart as
+a reference, not as a template for a custom project.
+
+If the user chooses the default model, verify the default for the chosen path
+in the relevant docs and CLI version. If they bring their own, confirm the
+provider and model ID before scaffolding. Check the docs for any requested
+capabilities and constraints, then scaffold only what the user agreed to.
 
 ### Working from a Studio export
 
