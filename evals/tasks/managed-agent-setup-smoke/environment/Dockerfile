@@ -11,7 +11,7 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 COPY --from=uv-runtime /uv /uvx /usr/local/bin/
 ENV UV_TOOL_BIN_DIR=/usr/local/bin UV_CACHE_DIR=/opt/uv-cache UV_PYTHON_DOWNLOADS=never
-RUN uv tool install 'managed-deepagents==0.11.1' \
+RUN uv tool install 'managed-deepagents==0.11.4' \
     && cd /tmp && mda init smoke-cache \
     && cd smoke-cache && uv sync \
     && timeout 180s bash -c 'mda dev --no-browser --port 18102 >/tmp/mda-cache.log 2>&1 & pid=$!; until curl -fs http://127.0.0.1:18102/ok; do if ! kill -0 "$pid" 2>/dev/null; then cat /tmp/mda-cache.log; exit 1; fi; sleep 1; done; kill "$pid"; wait "$pid" || true' \

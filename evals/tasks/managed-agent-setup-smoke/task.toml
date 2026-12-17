@@ -2,7 +2,7 @@ schema_version = "1.3"
 
 [task]
 name = "langchain-skills/managed-agent-setup-smoke"
-description = "Install the Managed Agents skill and build and test a new agent locally"
+description = "Install the Managed Agents skill and observe the first onboarding turn"
 
 [agent]
 timeout_sec = 900.0
