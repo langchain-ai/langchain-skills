@@ -48,6 +48,15 @@ class SummaryTests(unittest.TestCase):
         })
         self.assertFalse(summary["trace_parentage_ok"])
 
+    def test_failed_harbor_verifier_is_reported(self) -> None:
+        summary = _summarize_report({
+            "task": "managed-agent-setup-smoke",
+            "profile": "mda-baseline",
+            "run_id": str(uuid4()),
+            "local": {"verifier_passed": False},
+        })
+        self.assertEqual(summary["validators"], {"harbor_verifier": False})
+
     def test_free_form_metrics_are_not_uploaded(self) -> None:
         summary = _summarize_report({
             "profile": "none",

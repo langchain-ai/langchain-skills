@@ -248,6 +248,15 @@ Cleanup deletes the trial dataset, with its experiments and the rules bound to
 it, only when its name matches the run, it was created after `prepare`, and
 its ID matches the one in the saved live report.
 
+## Managed Agent setup smoke
+
+Use `managed-agent-setup-smoke` with `--profile mda-baseline` for the public install
+experience on main. Run `check`, `prepare`, `run` and `report` above; no Linux CLI or
+replay is needed. This one-turn diagnostic accepts a pause for clarification.
+The scalar reward (`local.verifier_passed`) records transcript presence only. If
+a Python project exists, Harbor also records a separate `runtime_probe` reward
+using a local model fixture. Neither metric establishes onboarding success.
+
 ## Cleanup and retention
 
 The manifest records exact project and run IDs. After saving a live report for
