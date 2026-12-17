@@ -81,15 +81,13 @@ available, explain the options: switch to an eligible plan or use a provider
 key, such as OpenAI or Anthropic. For a user-supplied key, confirm the provider
 and model ID. Have the user set the key privately, never in chat.
 
-- **Quickstart:** Follow the Managed Agents quickstart to set up the Persistent
-  Agent. Include its instructions, scheduling tools, and Tool Gateway me kit.
-  A project named `persistent-agent` alone doesn't provide those capabilities.
-  With the Gateway default, skip provider keys and `.env` setup. Skip local
-  testing unless the user asks. Once configured, ask whether to deploy to
+- **Quickstart:** Read the current Managed Agents quickstart for the user's
+  language and implement the full example with their chosen model. Skip
+  optional local testing unless requested. Ask in chat whether to deploy to
   Slack. If they decline, stop and explain how to resume later.
-- **Build your own:** Ask what the agent should do and whether the user prefers
-  Python or TypeScript, unless already specified. Use `mda init` to scaffold
-  only the agreed capabilities, then test locally. Don't assume Slack is needed.
+- **Build your own:** Ask about the goal and language (Python or TypeScript)
+  if unclear. Use `mda init` to scaffold only the requested capabilities.
+  Don't assume the user needs Slack.
 
 In an unrelated repository, create the new project in its own subdirectory
 and leave existing files alone.
@@ -126,7 +124,6 @@ added or changed.
   deployment dashboard URL from the CLI or LangSmith. Never construct or guess
   either URL. For a local-only run, say it's local and don't give a deployed
   link. After Slack setup, suggest a first DM: "What can you do for me?"
-  Suggest a weekday brief as a follow-up once the user connects their apps.
 - **Offer optional next steps.** If Slack isn't connected, point to the
   language-specific Managed Agents Slack guide. If useful, link to the official
   [Agent Server API quickstart](https://docs.langchain.com/langsmith/deployment-quickstart#5-test-the-api)
