@@ -367,12 +367,10 @@ def target_env(data: dict, settings: dict) -> dict:
     return env
 
 
-def stage_run(data: dict, cli_bin: str | None) -> Path:
+def stage_run(data: dict, cli_bin: Path) -> Path:
     settings = task_settings(task_dir(data["task"]))
-    if settings["linux_cli_required"]:
-        cli_bin = linux_cli_path(cli_bin)
-        if not cli_bin.is_file():
-            raise FileNotFoundError(f"Linux LangSmith CLI binary missing: {cli_bin}")
+    if settings["linux_cli_required"] and not cli_bin.is_file():
+        raise FileNotFoundError(f"Linux LangSmith CLI binary missing: {cli_bin}")
     root = STAGE / data["run_id"]
     if root.exists():
         shutil.rmtree(root)
@@ -441,7 +439,7 @@ def run(args: argparse.Namespace) -> None:
     for rel in (".claude-plugin/plugin.json", "hooks/hooks.json"):
         if not (plugin_dir / rel).is_file():
             raise FileNotFoundError(plugin_dir / rel)
-    config_path = stage_run(data, args.cli_bin)
+    config_path = stage_run(data, linux_cli_path(args.cli_bin))
     child_env = os.environ.copy()
     child_env["PYTHONPATH"] = str(EVALS) + os.pathsep + child_env.get("PYTHONPATH", "")
     child_env["LANGSMITH_WORKSPACE_ID"] = data["workspace_id"]
@@ -523,10 +521,6 @@ def local_result(data: dict) -> dict:
         "tool_calls": {},
         "skills_invoked": [],
     }
-    rewards = (result.get("verifier_result") or {}).get("rewards") or {}
-    reward = rewards.get("reward")
-    if type(reward) in (int, float) and reward in (0, 1):
-        out["verifier_passed"] = reward == 1
     trajectory = trial_dir / "agent" / "trajectory.json"
     if trajectory.is_file():
         metrics = json.loads(trajectory.read_text()).get("final_metrics") or {}
@@ -682,7 +676,7 @@ def check(args: argparse.Namespace) -> None:
         "target_agent_id": target_agent_id(args.task, args.profile, placeholder),
         "target_dataset_name": target_agent_id(args.task, args.profile, placeholder),
     }
-    config_path = stage_run(data, args.cli_bin)
+    config_path = stage_run(data, linux_cli_path(args.cli_bin))
     child_env = os.environ.copy()
     child_env["PYTHONPATH"] = str(EVALS) + os.pathsep + child_env.get("PYTHONPATH", "")
     completed = subprocess.run(["harbor", "run", "--config", str(config_path), "--print-config"], cwd=REPO, env=child_env)
