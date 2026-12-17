@@ -257,6 +257,30 @@ The scalar reward (`local.verifier_passed`) records transcript presence only. If
 a Python project exists, Harbor also records a separate `runtime_probe` reward
 using a local model fixture. Neither metric establishes onboarding success.
 
+## Managed Agent onboarding
+
+Use the same evaluation checkout for both skill revisions. Pass a locally
+available commit or ref; the staged skill is the single SKILL.md at that commit.
+The prompt still asks for a public install. Exclude trials where skill_revision
+fails or the transcript shows a different copy was used. The digest checks
+the final Claude session and project copies, not every intermediate read.
+
+```bash
+case_args=(--task mda-onboarding --profile mda-baseline --scenario quickstart --skill-ref origin/main)
+$HARBOR_PY evals/harness.py check "${case_args[@]}"
+$HARBOR_PY evals/harness.py prepare "${case_args[@]}" --trace-project-id "$EVAL_TRACE_PROJECT_ID"
+$HARBOR_PY evals/harness.py run "$RUN_ID" --tracing-plugin-dir "$PLUGIN"
+$HARBOR_PY evals/harness.py report "$RUN_ID"
+```
+
+Set RUN_ID from prepare. Only check is offline. Use a disposable evaluation
+workspace without deploy permissions. The CLI simulates deployment, sign-in
+and Slack approval; a suggested DM is not a real Slack reply. Run quickstart
+(decline), deploy, custom, byok or no_credits. The custom case probes a real
+local runtime with a loopback model. Repeat with the candidate ref and the
+same profile, once for calibration then at least three trials per case and ref.
+Compare check rates, cost, elapsed time and human turns. Clean up each run below.
+
 ## Cleanup and retention
 
 The manifest records exact project and run IDs. After saving a live report for

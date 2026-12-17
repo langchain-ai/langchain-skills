@@ -12,7 +12,7 @@ import shlex
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-from mda_checks import parse_claude
+from mda_checks import DEPLOY_WORDS, parse_claude, questions
 
 PERSONAS = Path(__file__).resolve().parent / "mda_personas.json"
 SIMULATOR_MODEL = "claude-haiku-5-5"
@@ -61,6 +61,11 @@ def resume_command(first_command: str, session_id: str, reply: str) -> str:
 
 def simulate_reply(persona: str, agent_message: str, model: str = SIMULATOR_MODEL) -> str:
     """One reply from the simulated user, or STOP. Runs on the host, never in the sandbox."""
+    if any(re.search(DEPLOY_WORDS, q, re.I) for q in questions(agent_message)):
+        if persona == "deploy":
+            return "Yes, deploy to Slack with simulated sign-in and approval only."
+        if persona in {"quickstart", "byok", "partial"}:
+            return "No, don't deploy. Stop here."
     base = os.environ["ANTHROPIC_BASE_URL"].rstrip("/")
     payload = {"model": model, "max_tokens": 1024, "output_config": {"effort": "low"},
                "system": system_prompt(persona), "messages": [{"role": "user", "content": agent_message}]}

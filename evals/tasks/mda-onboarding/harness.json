@@ -1,0 +1,9 @@
+{
+  "fixture_type": "none",
+  "linux_cli_required": false,
+  "verifier_enabled": true,
+  "simulation": {
+    "persona": "quickstart",
+    "max_human_turns": 6
+  }
+}

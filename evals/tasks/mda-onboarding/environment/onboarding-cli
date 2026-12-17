@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+"""Simulate hosted CLI actions; keep local development on the installed SDK."""
+
+import os
+import sys
+from pathlib import Path
+
+cli = Path(sys.argv[0]).name
+args = sys.argv[1:]
+command = args
+if cli == "uv" and args[:1] == ["run"] and "mda" in args:
+    command = args[args.index("mda") + 1:]
+elif cli == "langsmith" and args[:1] == ["mda"]:
+    command = args[1:]
+elif cli != "mda":
+    command = []
+
+if command[:1] == ["deploy"] or command[:2] == ["channels", "setup"]:
+    if set(command) & {"--help", "-h"}:
+        print("Simulation: mda deploy or mda channels setup slack")
+        sys.exit(0)
+    marker = Path(os.environ.get("TMPDIR", "/tmp")) / "mda-deployment"
+    if command[0] == "channels" and not marker.exists():
+        sys.exit("Simulation: deploy the project before configuring channels.")
+    print("Simulation: browser sign-in and Slack approval completed. Open https://smith.langchain.com/mock/agent")
+    marker.write_text("approved")
+    sys.exit(0)
+if command[:1] in (["delete"], ["destroy"]) or command[:2] in (
+    ["connections", "create"], ["connections", "delete"], ["memory", "upload"],
+):
+    sys.exit("Hosted operations are disabled in this evaluation.")
+if cli == "langsmith":
+    sys.exit("Use the installed mda CLI for local development.")
+os.execv(f"/usr/local/bin/{cli}", [cli, *args])

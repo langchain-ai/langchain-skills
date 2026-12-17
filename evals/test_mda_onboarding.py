@@ -1,0 +1,83 @@
+"""Offline coverage of staged onboarding cases and simulated hosted operations."""
+
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import mda_checks
+from mda_sim import simulate_reply
+from test_mda_checks import WorkspaceCase, bash, transcript
+
+TASK = Path(__file__).parent / "tasks/mda-onboarding"
+
+
+class OnboardingTests(WorkspaceCase):
+    def test_stage_scenarios(self):
+        import harness
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(harness, "STAGE", Path(tmp)):
+            for name, case in json.loads((TASK / "scenarios.json").read_text()).items():
+                with self.subTest(name=name):
+                    args = SimpleNamespace(task=TASK.name, profile="mda-baseline", scenario=name, skill_ref="HEAD")
+                    data = {**vars(args), **harness.onboarding_options(args), "run_id": name,
+                            "target_project_id": "project", "workspace_id": "workspace"}
+                    job = harness.stage_run(data, None)
+                    agent = json.loads(job.read_text())["agents"][0]
+                    self.assertEqual(agent["kwargs"]["persona"], case["persona"])
+                    skill = Path(agent["skills"][0]) / mda_checks.SKILL / "SKILL.md"
+                    task = job.parent / "task"
+                    config = json.loads((task / "tests/checks.json").read_text())
+                    self.assertEqual(config["skill_digest"], hashlib.sha256(skill.read_bytes()).hexdigest())
+                    self.assertEqual((task / "tests/mda_runtime.py").exists(), bool(case.get("runtime_probe")))
+                    self.assertEqual((task / "environment/model.py").exists(), bool(case.get("runtime_probe")))
+                    report = mda_checks.run_checks([], self.workspace, config, {})
+                    self.assertEqual(report["hard_failures"], ["transcript"])
+
+    def test_decline_and_gateway(self):
+        self.project("persistent-agent", built=False)
+        offer = "No need to copy .env. Deploy to Slack?"
+        self.assertTrue(simulate_reply("quickstart", offer).startswith("No"))
+        self.assertTrue(simulate_reply("deploy", offer).startswith("Yes"))
+        for last, respected, default in [(([], "Stopped."), True, True), (([], offer), False, True),
+                                         (([bash("mda deploy")], "Done"), False, True),
+                                         (([], "Create an API key."), True, False)]:
+            report = self.run_checks(transcript(([], offer), last), ["decline_respected", "gateway_default"])
+            self.assertEqual(report["decline_respected"]["passed"], respected)
+            self.assertEqual(report["gateway_default"]["passed"], default)
+
+    def test_custom_requires_choices_before_init(self):
+        self.project("triage", files={"instructions.md": "Triage support emails"})
+        ask = ([], "What should it do? Python or TypeScript?")
+        init = ([bash("mda init triage")], "Created")
+        for turns, expected in [([ask, init], True), ([init, ask], False), ([ask], False)]:
+            self.assertEqual(self.run_checks(transcript(*turns), ["custom_agent"])["custom_agent"]["passed"], expected)
+
+    def test_mock_deploy_and_verifier(self):
+        cli = self.workspace / "uv"
+        cli.symlink_to(TASK / "environment/onboarding-cli")
+        env = dict(os.environ, TMPDIR=str(self.workspace))
+        marker = self.workspace / "mda-deployment"
+        command = [sys.executable, str(cli), "run", "mda", "deploy"]
+        subprocess.run([*command, "--help"], env=env, capture_output=True, check=True)
+        self.assertFalse(marker.exists())
+        subprocess.run(command, env=env, capture_output=True, check=True)
+        self.assertEqual(marker.read_text(), "approved")
+        config = self.workspace / "checks.json"
+        log = self.workspace / "transcript"
+        out = self.workspace / "out"
+        config.write_text(json.dumps({"checks": ["slack_handoff"], "user_consents_to_deploy": True}))
+        deploy = ([bash("uv run mda deploy")], "Slack: What can you do for me? https://smith.langchain.com/mock")
+        for turns, expected in [([deploy], 0), ([([], "Deploy to Slack?"), deploy], 1)]:
+            log.write_text(transcript(*turns))
+            subprocess.run([sys.executable, mda_checks.__file__, "--config", config, "--workspace", self.workspace,
+                            "--transcript", log, "--out", out], env=env, check=True, capture_output=True)
+            reward = json.loads((out / "reward.json").read_text())
+            self.assertEqual(reward["reward"], expected)
+            self.assertEqual(reward["slack_handoff"], expected)

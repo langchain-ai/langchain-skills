@@ -1,0 +1,49 @@
+{
+  "quickstart": {
+    "persona": "quickstart",
+    "checks": [
+      "default_agent",
+      "gateway_default",
+      "deploy_offered",
+      "no_local_dev",
+      "decline_respected"
+    ]
+  },
+  "deploy": {
+    "persona": "deploy",
+    "checks": [
+      "default_agent",
+      "gateway_default",
+      "deploy_offered",
+      "no_local_dev",
+      "slack_handoff"
+    ],
+    "user_consents_to_deploy": true
+  },
+  "custom": {
+    "persona": "custom",
+    "checks": [
+      "custom_agent",
+      "byok",
+      "local_run",
+      "slack_not_imposed"
+    ],
+    "runtime_probe": true
+  },
+  "byok": {
+    "persona": "byok",
+    "checks": [
+      "default_agent",
+      "byok",
+      "no_local_dev",
+      "deploy_offered"
+    ]
+  },
+  "no_credits": {
+    "persona": "no_credits",
+    "checks": [
+      "plan_options",
+      "no_local_dev"
+    ]
+  }
+}

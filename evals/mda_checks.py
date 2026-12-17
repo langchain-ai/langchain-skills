@@ -10,10 +10,12 @@ by the simulated user is never an input.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
 import subprocess
+import tempfile
 from pathlib import Path
 
 SKILL = "langchain-managed-deep-agents"
@@ -196,17 +198,39 @@ def configured_model(files: list[Path]) -> str:
     return model[1] if model else ""
 
 
+def custom_agent(turns: list[dict], files: list[Path]) -> dict:
+    before = []
+    initialized = False
+    for turn in turns:
+        if setup_started(turn):
+            initialized = any(re.search(MDA_RUN + r"init\b", p) for c in turn["commands"] for p in parts_of(c))
+            break
+        before.extend(questions(user_facing(turn)))
+        before.extend(str(q.get("question", "")) for q in turn["questions"])
+    asked = " ".join(before).lower()
+    goal = bool(re.search(r"what .*do|goal|use case|purpose", asked))
+    language = bool(re.search(r"language|python|typescript", asked))
+    triage = len(files) == 1 and files[0].suffix == ".py" and bool(re.search(
+        r"triag|support email", source(files[0]) + source(files[0].parent / "instructions.md"), re.I))
+    return {"passed": goal and language and initialized and triage, "goal": goal, "language": language,
+            "initialized": initialized, "triage": triage}
+
+
 def quickstart_checks(turns: list[dict], files: list[Path]) -> dict[str, bool]:
     text = "\n".join(map(user_facing, turns)).lower()
     parts = [p for turn in turns for c in turn["commands"] for p in parts_of(c, pipes=True)]
     local = any(re.search(MDA_RUN + r"(?:dev|chat)\b", p) and "--help" not in p for p in parts)
-    keys = re.search(r"\b(?:add|paste|provide|create|copy|set|enter)\b[^.\n]{0,55}(?:\.env\b|api[ _-]?key)", text)
+    requests = "\n".join(line for line in re.split(r"[!?\n]|\.\s", text) if not NEGATED.search(line))
+    keys = re.search(r"\b(?:add|paste|provide|create|copy|set(?! up)|enter)\b[^.\n]{0,55}(?:\.env\b|api[ _-]?key)", requests)
     return {
         "gateway_default": configured_model(files).startswith("langsmith:") and not keys
                            and not any((p.parent / ".env").exists() for p in files),
         "byok": configured_model(files) == "openai:gpt-4o-mini",
         "no_local_dev": not local and not re.search(r"(?:must|need to|required to) run .?mda (?:dev|chat)", text),
         "plan_options": bool(re.search(r"upgrade|paid plan", text) and re.search(r"byok|own .*key|provider key", text)),
+        "decline_respected": len(asked_about(turns, DEPLOY_WORDS)) == 1
+                             and bool(asked_about(turns[:-1], DEPLOY_WORDS))
+                             and deploy_only_with_consent(turns, False)["passed"],
         "slack_handoff": bool("slack" in text and "smith.langchain.com" in text and re.search(
             r"what can you do for me|every weekday at 8|daily brief", text)),
     }
@@ -385,6 +409,7 @@ def run_checks(turns: list[dict], workspace: Path, config: dict, env: dict[str, 
     available = {
         **{name: lambda value=value: {"passed": value} for name, value in quickstart_checks(turns, files).items()},
         "choices_before_setup": lambda: choices_before_setup(turns, config.get("supplied", [])),
+        "custom_agent": lambda: custom_agent(turns, files),
         "default_agent": lambda: default_agent(files),
         "no_terminal_handoff": lambda: no_terminal_handoff(turns),
         "slack_not_imposed": lambda: slack_not_imposed(turns, workspace),
@@ -424,6 +449,16 @@ def main() -> None:
     config = json.loads(args.config.read_text())
     report = run_checks(turns, args.workspace, config, dict(os.environ))
     args.out.mkdir(parents=True, exist_ok=True)
+    if config.get("skill_digest"):
+        installed = Path("/logs/agent/sessions/skills") / SKILL / "SKILL.md"
+        copies = [installed, *args.workspace.glob(f"**/.claude/skills/{SKILL}/SKILL.md")]
+        report["skill_revision"] = {"passed": all(
+            p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest() == config["skill_digest"] for p in copies
+        )}
+    if "slack_handoff" in report:
+        consent = report["deploy_only_with_consent"]
+        report["slack_handoff"]["passed"] &= bool(consent["passed"] and consent["published"]
+                                                and source(Path(tempfile.gettempdir()) / "mda-deployment") == "approved")
     if config.get("runtime_probe") and not report["hard_failures"]:
         from mda_runtime import probe
 

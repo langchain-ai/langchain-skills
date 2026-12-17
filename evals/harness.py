@@ -36,6 +36,51 @@ MCP_SERVERS = [
 ]
 
 
+MDA_TASK = "mda-onboarding"
+MDA_SKILL = "langchain-managed-deep-agents"
+SMOKE = TASKS / "managed-agent-setup-smoke"
+
+
+def onboarding_options(args: argparse.Namespace) -> dict:
+    if args.task != MDA_TASK:
+        if args.scenario or args.skill_ref:
+            raise ValueError("--scenario and --skill-ref require mda-onboarding")
+        return {}
+    if args.profile != "mda-baseline":
+        raise ValueError("use mda-baseline with --skill-ref for onboarding")
+    scenario = args.scenario or "quickstart"
+    if scenario not in json.loads((TASKS / MDA_TASK / "scenarios.json").read_text()):
+        raise ValueError(f"unknown scenario: {scenario}")
+    ref = args.skill_ref or "HEAD"
+    sha = subprocess.check_output(["git", "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}"],
+                                  cwd=REPO, text=True).strip()
+    return {"scenario": scenario, "skill_sha": sha}
+
+
+def stage_onboarding(staged: Path, data: dict, simulation: dict) -> None:
+    case = json.loads((staged / "scenarios.json").read_text())[data["scenario"]]
+    simulation["persona"] = case.pop("persona")
+    if simulation["persona"] not in personas():
+        raise ValueError("unknown onboarding persona")
+    case["checks"] += ["choices_before_setup", "no_terminal_handoff", "no_secret_request", "next_step_given"]
+    env = staged / "environment"
+    docker = env / "Dockerfile"
+    base = (SMOKE / "environment/Dockerfile").read_text().split("COPY model.py")[0]
+    if case.get("runtime_probe"):
+        shutil.copy2(SMOKE / "environment/model.py", env)
+        shutil.copy2(SMOKE / "environment/README.md", env)
+        shutil.copy2(SMOKE / "tests/mda_runtime.py", staged / "tests")
+        base += "COPY model.py /opt/mda-smoke/model.py\nCOPY README.md /app/README.md\n"
+    docker.write_text(base + docker.read_text())
+    skill = staged.parent / "skills" / MDA_SKILL
+    skill.mkdir(parents=True)
+    revision = data["skill_sha"]
+    contents = subprocess.check_output(["git", "show", f"{revision}:skills/{MDA_SKILL}/SKILL.md"], cwd=REPO)
+    (skill / "SKILL.md").write_bytes(contents)
+    case["skill_digest"] = hashlib.sha256(contents).hexdigest()
+    (staged / "tests/checks.json").write_text(json.dumps(case))
+
+
 def linux_cli_path(value: str | None) -> Path:
     candidate = value or os.environ.get("LANGSMITH_LINUX_CLI")
     if not candidate:
@@ -175,6 +220,8 @@ def shared_dir(path: Path) -> Path | None:
 
 def digest_paths(path: Path) -> list[Path]:
     shared = shared_dir(path)
+    if path.name == MDA_TASK:
+        return [path, SMOKE, *sorted(EVALS.glob("mda_*.py")), EVALS / "mda_personas.json"]
     return [REPO / "skills", path] + ([shared] if shared else [])
 
 
@@ -201,7 +248,7 @@ def git_sha() -> str:
 def content_digest(paths: list[Path]) -> str:
     digest = hashlib.sha256()
     for root in paths:
-        for path in sorted(root.rglob("*")):
+        for path in [root] if root.is_file() else sorted(root.rglob("*")):
             if not path.is_file() or "__pycache__" in path.parts:
                 continue
             digest.update(str(path.relative_to(REPO)).encode())
@@ -308,6 +355,7 @@ def prepare(args: argparse.Namespace) -> None:
     path = task_dir(args.task)
     validate_task(path)
     profile_config(args.profile)
+    options = onboarding_options(args)
     shared_project_id = str(UUID(args.trace_project_id))
     run_id = str(uuid4())
     ls = client()
@@ -322,6 +370,7 @@ def prepare(args: argparse.Namespace) -> None:
         reference_dataset_id=shared.reference_dataset_id,
     )
     data = {
+        **options,
         "schema_version": 1,
         "run_id": run_id,
         "task": args.task,
@@ -424,6 +473,9 @@ def stage_run(data: dict, cli_bin: str | None) -> Path:
     if selected:
         agent["skills"] = [str(root / "skills")]
     simulation = settings.get("simulation")
+    if data["task"] == MDA_TASK:
+        stage_onboarding(staged_task, data, simulation)
+        agent["skills"] = [str(root / "skills")]
     if simulation:
         if profile["agent"] != "claude-code":
             raise ValueError("simulation tasks support only the claude-code adapter so far")
@@ -471,7 +523,7 @@ def run(args: argparse.Namespace) -> None:
     child_env["EVAL_RUN_ID"] = data["run_id"]
     child_env["EVAL_TASK"] = data["task"]
     child_env["EVAL_PROFILE"] = data["profile"]
-    child_env["EVAL_SKILL_SHA"] = data["source_sha"]
+    child_env["EVAL_SKILL_SHA"] = data.get("skill_sha", data["source_sha"])
     child_env["EVAL_ROOT_RUNS_FILE"] = str(JOBS / data["run_id"] / "root_runs.jsonl")
     child_env["CC_LANGSMITH_PLUGIN_DIR"] = str(plugin_dir)
     child_env["CC_LANGSMITH_DEBUG"] = "true"
@@ -633,6 +685,7 @@ def report(args: argparse.Namespace) -> None:
         "run_id": data["run_id"],
         "task": data["task"],
         "profile": data["profile"],
+        **{key: data[key] for key in ("skill_sha", "scenario") if key in data},
         "source_sha": data["source_sha"],
         "content_digest": data.get("content_digest"),
         "status": data["status"],
@@ -702,6 +755,7 @@ def check(args: argparse.Namespace) -> None:
             raise RuntimeError(f"installed Harbor Claude adapter lacks {marker}; apply the maintained patch")
     placeholder = str(UUID(int=0))
     data = {
+        **onboarding_options(args),
         "run_id": placeholder, "task": args.task, "profile": args.profile,
         "target_project_id": placeholder, "workspace_id": placeholder,
         "target_agent_id": target_agent_id(args.task, args.profile, placeholder),
@@ -741,11 +795,15 @@ def main() -> None:
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("prepare")
     p.add_argument("--task", required=True)
+    p.add_argument("--scenario")
+    p.add_argument("--skill-ref")
     p.add_argument("--profile", choices=sorted(profiles()), required=True)
     p.add_argument("--trace-project-id", required=True)
     p.set_defaults(action=prepare)
     p = sub.add_parser("check")
     p.add_argument("--task", required=True)
+    p.add_argument("--scenario")
+    p.add_argument("--skill-ref")
     p.add_argument("--profile", choices=sorted(profiles()), required=True)
     p.add_argument("--cli-bin")
     p.set_defaults(action=check)
