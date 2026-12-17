@@ -157,14 +157,14 @@ the LangSmith ones. The plugin's skills replace all of them. Remove old
 standalone copies before installing the plugin so the agent doesn't see
 overlapping guidance.
 
-`langchain-managed-agents` is the canonical Managed Agents skill. The plugin
-and standalone installers also include a short `langchain-managed-deep-agents`
-redirect so existing install commands, skill invocations, and links still work.
-Use the canonical name for new installs.
+`langchain-managed-deep-agents` is now `langchain-managed-agents`.
 
-Other retired names, including `managed-deep-agents`, still install with
-`npx skills add langchain-ai/langchain-skills --skill <old-name>`. They install
-redirects from `skills/.legacy/`, which `--skill '*'` and the plugin skip.
+Retired names, including `langchain-managed-deep-agents` and
+`managed-deep-agents`, still install with
+`npx skills add langchain-ai/langchain-skills --skill <old-name>`, so existing
+docs and scripts keep working. Each installs a short redirect from
+`skills/.legacy/` that points the agent to its replacement. `--skill '*'` and
+the plugin skip these redirects.
 
 1. **Installed with `npx skills`:** remove every retired skill. Names that
    aren't installed are skipped. Run it once with `--global`, and once without
@@ -175,7 +175,8 @@ redirects from `skills/.legacy/`, which `--skill '*'` and the plugin skip.
      deep-agents-orchestration deepagents-python-quickstart \
      deepagents-typescript-quickstart ecosystem-primer eval-engineering \
      framework-selection langchain-agent-starter-kit langchain-agents \
-     langchain-dependencies langchain-fundamentals langchain-middleware \
+     langchain-dependencies langchain-fundamentals \
+     langchain-managed-deep-agents langchain-middleware \
      langchain-models langchain-output langchain-python-quickstart \
      langchain-rag langchain-typescript-quickstart langgraph-cli langgraph-code \
      langgraph-decision-models langgraph-execution langgraph-fundamentals \

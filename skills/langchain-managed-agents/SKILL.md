@@ -71,9 +71,14 @@ Skip any the user has already answered:
 1. Do you want to follow the quickstart example, or build your own Managed Agent?
 2. Do you want to use the default model on your plan or bring your own provider API key?
 
-Wait for both choices. A quickstart link alone doesn't select the example.
+For their own agent, also ask what it should do and whether to use Python or
+TypeScript, unless the request or repository already makes that clear. Ask
+about other capabilities only when the goal calls for them.
+
+Wait for these choices. A quickstart link alone doesn't select the example.
 Follow the current Managed Agents guides for the user's choices and check
-model and plan requirements there. Never ask for an API key in chat.
+model and plan requirements there. Omit files and features the user didn't ask
+for. Never ask for an API key in chat.
 
 In an unrelated repository, create the new project in its own subdirectory
 and leave existing files alone.
