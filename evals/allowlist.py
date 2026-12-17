@@ -59,3 +59,28 @@ class AllowlistedLangSmithEnvironment(LangSmithEnvironment):
             client.sandboxes.boxes.update(path_name=self._sandbox_name, proxy_config=config)
         finally:
             client.close()
+
+
+class ManagedAgentEvalEnvironment(AllowlistedLangSmithEnvironment):
+    """Grant only gateway invocation and trace ingestion, regardless of the host's role."""
+
+    @override
+    def _create_sandbox(self, snapshot_name: str | None):
+        permissions = {"gateway:invoke", "workspaces:read", "runs:create"}
+        payload = self._create_sandbox_payload(snapshot_name)
+        headers = self._langsmith_client_headers()
+        client = self._create_sandbox_client()
+        try:
+            sandbox = client.create_sandbox(
+                **payload,
+                access_delegation={"mode": "EXPLICIT", "permissions": sorted(permissions)},
+                timeout=self._startup_timeout_seconds,
+                headers=headers,
+            )
+            grant = getattr(sandbox, "access_delegation", None) or {}
+            if grant.get("mode") != "EXPLICIT" or set(grant.get("permissions") or []) != permissions:
+                client.delete_sandbox(sandbox.id or sandbox.name, headers=headers)
+                raise RuntimeError("LangSmith did not confirm the requested Managed Agent sandbox permissions")
+            return sandbox
+        finally:
+            client.close()

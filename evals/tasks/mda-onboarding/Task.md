@@ -10,6 +10,6 @@ custom Python and existing agent cases require an independent offline invocation
 Existing and partial projects use resume prompts. The other_repo
 case starts in an unrelated Git checkout; failed_deploy simulates expired
 browser sign-in after consent. See scenarios.json for the case-specific metrics. No real deployment, browser
-approval or Slack response is measured. Use only disposable evaluation projects
-and credentials without deployment permissions; the CLI fixture is not a
-security boundary.
+approval or Slack response is measured. Use a [dedicated evaluation workspace](../../README.md#managed-agent-evals-on-langsmith-plus).
+Only the host holds the workspace key. The sandbox grant excludes deployment
+permissions, even on Plus. The CLI fixture is not a security boundary.

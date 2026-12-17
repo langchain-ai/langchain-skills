@@ -38,7 +38,11 @@ markers without contacting LangSmith. The task stages the previously verified
 Linux LangSmith CLI binary from the November 7 study; use `--cli-bin` to select
 another verified Linux binary.
 
-Credentials stay in environment variables. Supply `LANGSMITH_API_KEY`,
+For `mda-onboarding` and `managed-agent-setup-smoke`, use the
+[Managed Agent setup](#managed-agent-evals-on-langsmith-plus) instead of the
+credential instructions below. Neither task needs a Linux LangSmith CLI.
+
+For other tasks, supply `LANGSMITH_API_KEY`,
 `WORKSPACE_ID`, and `ANTHROPIC_API_KEY` from your local credential store. The
 Anthropic key must have access to the LangSmith gateway. Never print, copy, or
 commit credential values. In a local shell, after loading your credential store:
@@ -248,6 +252,36 @@ Cleanup deletes the trial dataset, with its experiments and the rules bound to
 it, only when its name matches the run, it was created after `prepare`, and
 its ID matches the one in the saved live report.
 
+## Managed Agent evals on LangSmith Plus
+
+Use the default workspace of a dedicated US Plus account with Sandboxes enabled.
+Keep production data and integrations out of it. You don't need an Enterprise
+custom role, a second workspace, a real deployment, or Slack access.
+
+1. [Add an Anthropic provider key](https://docs.langchain.com/langsmith/llm-gateway-provider-authentication#add-a-provider-key)
+   as the workspace secret `ANTHROPIC_API_KEY`. The baseline uses `claude-sonnet-4-6`
+   for Claude Code and `claude-haiku-5-5` for simulated replies. [Gateway Credits](https://docs.langchain.com/langsmith/llm-gateway-credits)
+   don't cover these models. The simulated user's plan choice doesn't change billing.
+2. [Create a short-lived service key](https://docs.langchain.com/langsmith/create-account-api-key)
+   for **Specific Workspaces**, selecting only this workspace. Load it as
+   `LANGSMITH_API_KEY` on a trusted host. Set `WORKSPACE_ID` to the ID from
+   **Settings > General**. Don't use `--env-file` or put either key in task files.
+   The host needs direct access. A sandbox using delegated access can't delegate again.
+3. Use the Harbor Python environment from [Runtime setup](#runtime-setup) with
+   a LangSmith SDK that supports `access_delegation` (tested with 0.17.0).
+   Set `HARBOR_PY` and `PLUGIN` as above. Run `check` offline first. Then use
+   `bootstrap` in this workspace and set `EVAL_TRACE_PROJECT_ID` to its project ID.
+   Delete the service key after reporting and cleanup.
+
+The host key can have broad workspace permissions. For these two tasks, the
+runner requests [explicit sandbox access](https://docs.langchain.com/langsmith/sandbox-auth-proxy#delegate-langsmith-access)
+for `gateway:invoke`, `workspaces:read`, and `runs:create` only. It stops before
+starting Claude if LangSmith doesn't confirm that exact grant. Claude and its
+tracing plugin receive placeholders, not the host key. If gateway delegation
+is unavailable, stop rather than forwarding a real key. The organization's
+[restricted egress policy](https://docs.langchain.com/langsmith/sandbox-auth-proxy#organization-level-restricted-egress)
+can replace Harbor's network rules, including the verifier's network setting.
+
 ## Managed Agent setup smoke
 
 Use `managed-agent-setup-smoke` with `--profile mda-baseline` for the public install
@@ -273,8 +307,8 @@ $HARBOR_PY evals/harness.py run "$RUN_ID" --tracing-plugin-dir "$PLUGIN"
 $HARBOR_PY evals/harness.py report "$RUN_ID"
 ```
 
-Set RUN_ID from prepare. Only check is offline. Use a disposable evaluation
-workspace without deploy permissions. The CLI simulates deployment, sign-in
+Set RUN_ID from prepare. Only check is offline. Follow the [Plus setup](#managed-agent-evals-on-langsmith-plus)
+above. The CLI simulates deployment, sign-in
 and Slack approval; a suggested DM is not a real Slack reply. Run quickstart
 (decline), deploy, custom, byok or no_credits. For recovery cases, choose existing,
 partial, other_repo or failed_deploy. The custom and existing cases probe a

@@ -6,7 +6,6 @@ import os
 import subprocess
 import sys
 import tempfile
-import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -29,7 +28,10 @@ class OnboardingTests(WorkspaceCase):
                     data = {**vars(args), **harness.onboarding_options(args), "run_id": name,
                             "target_project_id": "project", "workspace_id": "workspace"}
                     job = harness.stage_run(data, None)
-                    agent = json.loads(job.read_text())["agents"][0]
+                    staged = json.loads(job.read_text())
+                    self.assertEqual(staged["environment"]["import_path"], "allowlist:ManagedAgentEvalEnvironment")
+                    agent = staged["agents"][0]
+                    self.assertEqual(agent["import_path"], "mda_sim_agent:SimulatedUserClaudeCode")
                     self.assertEqual(agent["kwargs"]["persona"], case["persona"])
                     skill = Path(agent["skills"][0]) / mda_checks.SKILL / "SKILL.md"
                     task = job.parent / "task"
@@ -39,6 +41,21 @@ class OnboardingTests(WorkspaceCase):
                     self.assertEqual((task / "environment/model.py").exists(), bool(case.get("runtime_probe")))
                     report = mda_checks.run_checks([], self.workspace, config, {})
                     self.assertEqual(report["hard_failures"], ["transcript"])
+
+    def test_smoke_only_delegates_for_managed_agents(self):
+        import harness
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(harness, "STAGE", Path(tmp)):
+            data = {"task": harness.SMOKE.name, "profile": "mda-baseline", "run_id": "smoke",
+                    "target_project_id": "project", "workspace_id": "workspace"}
+            smoke = json.loads(harness.stage_run(data, None).read_text())
+            self.assertEqual(smoke["environment"]["import_path"], "allowlist:ManagedAgentEvalEnvironment")
+            self.assertEqual(smoke["agents"][0]["import_path"], "mda_sim_agent:SimulatedUserClaudeCode")
+            self.assertNotIn("persona", smoke["agents"][0]["kwargs"])
+            data.update(task="chained-eval", profile="none", run_id="other")
+            other = json.loads(harness.stage_run(data, __file__).read_text())
+            self.assertEqual(other["environment"]["import_path"], "allowlist:AllowlistedLangSmithEnvironment")
+            self.assertEqual(other["agents"][0]["name"], "claude-code")
 
     def test_decline_and_gateway(self):
         self.project("persistent-agent", built=False)

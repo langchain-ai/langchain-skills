@@ -39,6 +39,19 @@ MCP_SERVERS = [
 MDA_TASK = "mda-onboarding"
 MDA_SKILL = "langchain-managed-deep-agents"
 SMOKE = TASKS / "managed-agent-setup-smoke"
+MDA_TASKS = {MDA_TASK, SMOKE.name}
+
+
+def check_mda_access(*, offline: bool = False) -> None:
+    from inspect import signature
+
+    from harbor.environments.langsmith import SandboxClient
+    from mda_sim import PROXY_PLACEHOLDER
+
+    if "access_delegation" not in signature(SandboxClient.create_sandbox).parameters:
+        raise RuntimeError("Managed Agent evals require a LangSmith SDK with sandbox access delegation")
+    if not offline and os.environ.get("LANGSMITH_API_KEY") in {None, "", PROXY_PLACEHOLDER}:
+        raise RuntimeError("Run Managed Agent evals from a trusted host with a direct workspace key, not delegated access")
 
 
 def onboarding_options(args: argparse.Namespace) -> dict:
@@ -364,6 +377,8 @@ def prepare(args: argparse.Namespace) -> None:
     validate_task(path)
     profile_config(args.profile)
     options = onboarding_options(args)
+    if args.task in MDA_TASKS:
+        check_mda_access()
     shared_project_id = str(UUID(args.trace_project_id))
     run_id = str(uuid4())
     ls = client()
@@ -484,14 +499,16 @@ def stage_run(data: dict, cli_bin: str | None) -> Path:
     if data["task"] == MDA_TASK:
         stage_onboarding(staged_task, data, simulation)
         agent["skills"] = [str(root / "skills")]
-    if simulation:
+    managed = data["task"] in MDA_TASKS
+    if managed or simulation:
         if profile["agent"] != "claude-code":
             raise ValueError("simulation tasks support only the claude-code adapter so far")
         # Harbor prefers a built-in agent name over import_path, so the name is dropped.
         del agent["name"]
         agent["import_path"] = "mda_sim_agent:SimulatedUserClaudeCode"
-        agent["kwargs"].update(simulation)
-        shutil.copy2(EVALS / "mda_checks.py", staged_task / "tests" / "mda_checks.py")
+        if simulation:
+            agent["kwargs"].update(simulation)
+            shutil.copy2(EVALS / "mda_checks.py", staged_task / "tests" / "mda_checks.py")
     if profile["documentation_mcp"]:
         agent["mcp_servers"] = MCP_SERVERS
     config = {
@@ -499,7 +516,8 @@ def stage_run(data: dict, cli_bin: str | None) -> Path:
         "jobs_dir": str(JOBS / data["run_id"] / "harbor"),
         "n_attempts": 1,
         "n_concurrent_trials": 1,
-        "environment": {"import_path": "allowlist:AllowlistedLangSmithEnvironment"},
+        "environment": {"import_path": ("allowlist:ManagedAgentEvalEnvironment" if managed
+                                        else "allowlist:AllowlistedLangSmithEnvironment")},
         "verifier": {"disable": not settings["verifier_enabled"]},
         "agents": [agent],
         "tasks": [{"path": str(staged_task)}],
@@ -526,6 +544,13 @@ def run(args: argparse.Namespace) -> None:
     config_path = stage_run(data, args.cli_bin)
     child_env = os.environ.copy()
     child_env["PYTHONPATH"] = str(EVALS) + os.pathsep + child_env.get("PYTHONPATH", "")
+    if data["task"] in MDA_TASKS:
+        from mda_sim import GATEWAY
+
+        if args.env_file:
+            raise ValueError("Use the trusted host environment, not --env-file, for Managed Agent evals")
+        check_mda_access(offline=args.print_config)
+        child_env["ANTHROPIC_BASE_URL"] = GATEWAY
     child_env["LANGSMITH_WORKSPACE_ID"] = data["workspace_id"]
     child_env["EVAL_TRACE_PROJECT_ID"] = data["trace_project_id"]
     child_env["EVAL_RUN_ID"] = data["run_id"]
@@ -768,6 +793,8 @@ def check(args: argparse.Namespace) -> None:
     for marker in ("CC_LANGSMITH_PLUGIN_DIR", "CC_LANGSMITH_PARENT_DOTTED_ORDER", "CC_LANGSMITH_PROJECT"):
         if marker not in adapter_source:
             raise RuntimeError(f"installed Harbor Claude adapter lacks {marker}; apply the maintained patch")
+    if args.task in MDA_TASKS:
+        check_mda_access(offline=True)
     placeholder = str(UUID(int=0))
     data = {
         **onboarding_options(args),

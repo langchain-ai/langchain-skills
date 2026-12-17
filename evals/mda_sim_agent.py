@@ -15,25 +15,37 @@ from typing import Any
 
 from harbor.agents.installed.claude_code import ClaudeCode
 
-from mda_sim import SIMULATOR_MODEL, STOP, last_result, resume_command, simulate_reply
+from mda_sim import (
+    GATEWAY,
+    PROXY_PLACEHOLDER,
+    SIMULATOR_MODEL,
+    STOP,
+    last_result,
+    resume_command,
+    simulate_reply,
+)
 
 TRANSCRIPT = "/logs/agent/claude-code.txt"
 AGENT_ENV_FILE = "/tmp/mda-agent-env.sh"
-ALWAYS_HIDDEN = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "OPENAI_API_KEY",
-                 "LANGSMITH_API_KEY", "LANGCHAIN_API_KEY", "CC_LANGSMITH_API_KEY")
+AGENT_SETTINGS = {
+    "ANTHROPIC_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL", "ANTHROPIC_DEFAULT_OPUS_MODEL",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL", "CLAUDE_CODE_MAX_OUTPUT_TOKENS",
+    "FORCE_AUTO_BACKGROUND_TASKS", "ENABLE_BACKGROUND_TASKS", "CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "IS_SANDBOX", "MAX_THINKING_TOKENS", "CLAUDE_CONFIG_DIR",
+    "TRACE_TO_LANGSMITH", "CC_LANGSMITH_PARENT_DOTTED_ORDER", "CC_LANGSMITH_PROJECT",
+    "CC_LANGSMITH_DEBUG", "CC_LANGSMITH_LOG_FILE",
+}
 
 
-def hide_credentials(command: str, env: dict[str, str] | None) -> tuple[str, dict[str, str]]:
-    """Keep the harness's keys out of the agent's Bash commands.
-
-    Claude Code and the tracing hook still read them from the process environment;
-    Claude Code sources `CLAUDE_ENV_FILE` before each Bash command, and that file unsets them.
-    """
-    env = dict(env or {})
-    secret = sorted({*ALWAYS_HIDDEN, *(n for n in env if re.search(r"KEY|TOKEN|SECRET|PASSWORD", n))})
-    names = " ".join(n for n in secret if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", n))
-    env["CLAUDE_ENV_FILE"] = AGENT_ENV_FILE
-    return f"printf 'unset %s\\n' '{names}' > {AGENT_ENV_FILE}; {command}", env
+def delegated_env(env: dict[str, str]) -> dict[str, str]:
+    """Pass settings, never the host credentials Harbor adds for Claude and tracing."""
+    return {
+        **{key: value for key, value in env.items() if key in AGENT_SETTINGS},
+        "ANTHROPIC_BASE_URL": GATEWAY,
+        "ANTHROPIC_API_KEY": PROXY_PLACEHOLDER,
+        "CC_LANGSMITH_API_KEY": PROXY_PLACEHOLDER,
+        "CLAUDE_ENV_FILE": AGENT_ENV_FILE,
+    }
 
 
 class SimulatedUserClaudeCode(ClaudeCode):
@@ -45,19 +57,25 @@ class SimulatedUserClaudeCode(ClaudeCode):
         self._simulator_model = simulator_model
         self._claude_call: tuple[str, dict[str, str] | None] | None = None
 
+    async def install(self, environment) -> None:
+        """Use the npm registry available on restricted-egress workspaces."""
+        if not self._version or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", self._version):
+            raise ValueError("Managed Agent evaluations require a pinned Claude Code version")
+        await self.exec_as_root(environment, command=f"npm install -g @anthropic-ai/claude-code@{self._version}")
+
     async def exec_as_agent(self, environment, command, env=None, cwd=None, timeout_sec=None):
-        if env and "LANGSMITH_API_KEY" in env:
-            # The tracing plugin reads CC_LANGSMITH_API_KEY; `mda` reads only LANGSMITH_API_KEY.
-            # Moving the key keeps traces while `mda deploy` finds no credential in the sandbox.
-            env = dict(env)
-            env.setdefault("CC_LANGSMITH_API_KEY", env.pop("LANGSMITH_API_KEY"))
+        env = delegated_env(env or {})
         if "claude --verbose" in command:
-            if AGENT_ENV_FILE not in command:
-                command, env = hide_credentials(command, env)
+            command = (
+                "echo 'unset ANTHROPIC_API_KEY ANTHROPIC_BASE_URL LANGSMITH_API_KEY CC_LANGSMITH_API_KEY' "
+                f"> {AGENT_ENV_FILE} && {command}"
+            )
             self._claude_call = (command, env)
         return await super().exec_as_agent(environment, command, env=env, cwd=cwd, timeout_sec=timeout_sec)
 
     async def run(self, instruction, environment, context) -> None:
+        if not self._persona:
+            return await super().run(instruction, environment, context)
         log: list[dict] = [{"role": "user", "source": "instruction", "content": instruction}]
         stopped = None
         session_id = None

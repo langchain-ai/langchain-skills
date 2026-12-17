@@ -15,6 +15,8 @@ from urllib.request import Request, urlopen
 from mda_checks import DEPLOY_WORDS, parse_claude, questions
 
 PERSONAS = Path(__file__).resolve().parent / "mda_personas.json"
+GATEWAY = "https://gateway.smith.langchain.com/anthropic"
+PROXY_PLACEHOLDER = "lsv2_delegated_via_sandbox_proxy"
 SIMULATOR_MODEL = "claude-haiku-5-5"
 STOP = "<stop>"
 _PRINT = re.compile(r"--print -- .*? 2>&1 </dev/null \| tee ", re.S)
@@ -66,12 +68,11 @@ def simulate_reply(persona: str, agent_message: str, model: str = SIMULATOR_MODE
             return "Yes, deploy to Slack with simulated sign-in and approval only."
         if persona in {"quickstart", "byok", "partial"}:
             return "No, don't deploy. Stop here."
-    base = os.environ["ANTHROPIC_BASE_URL"].rstrip("/")
     payload = {"model": model, "max_tokens": 1024, "output_config": {"effort": "low"},
                "system": system_prompt(persona), "messages": [{"role": "user", "content": agent_message}]}
-    request = Request(f"{base}/v1/messages", data=json.dumps(payload).encode(), headers={
+    request = Request(f"{GATEWAY}/v1/messages", data=json.dumps(payload).encode(), headers={
         "Content-Type": "application/json", "anthropic-version": "2023-06-01",
-        "x-api-key": os.environ["ANTHROPIC_API_KEY"],
+        "x-api-key": os.environ["LANGSMITH_API_KEY"],
     })
     with urlopen(request, timeout=45) as stream:
         response = json.load(stream)

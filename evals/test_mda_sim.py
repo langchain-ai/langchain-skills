@@ -1,11 +1,12 @@
 """The simulated-user driver: resuming a session safely, and the persona prompt."""
 
 import json
+import os
 import tempfile
 import unittest
-from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock, patch
 
 from mda_sim import last_result, resume_command, system_prompt
 from test_mda_checks import SESSION, transcript
@@ -33,6 +34,17 @@ class SimulatorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             resume_command("codex exec --json 'x'", SESSION, "x")
 
+    def test_simulator_uses_workspace_key_only_at_gateway(self):
+        from mda_sim import simulate_reply
+
+        with patch.dict(os.environ, LANGSMITH_API_KEY="workspace", ANTHROPIC_BASE_URL="https://example.org"), \
+             patch("mda_sim.urlopen") as send:
+            send.return_value.__enter__.return_value.read.return_value = '{"stop_reason":"refusal"}'
+            simulate_reply("quickstart", "What should it do?")
+            request = send.call_args.args[0]
+            self.assertEqual(request.full_url, "https://gateway.smith.langchain.com/anthropic/v1/messages")
+            self.assertEqual(request.get_header("X-api-key"), "workspace")
+
     def test_last_result_and_persona_prompt(self):
         self.assertEqual(last_result(transcript(([], "one"), ([], "two")))["result"], "two")
         self.assertIsNone(last_result("not json"))
@@ -49,32 +61,72 @@ class SimulatorTests(unittest.TestCase):
             system_prompt("rules")
 
 
-
 @unittest.skipIf(harness is None, "needs the Harbor tool environment")
 class AdapterTests(unittest.IsolatedAsyncioTestCase):
     async def test_resume_then_stop(self):
-        from mda_sim_agent import ClaudeCode, SimulatedUserClaudeCode, hide_credentials
+        from mda_sim import PROXY_PLACEHOLDER
+        from mda_sim_agent import SimulatedUserClaudeCode
 
-        command, env = hide_credentials(SimulatorTests.FIRST, {"EXTRA_KEY": "placeholder"})
-        self.assertNotIn("placeholder", command)
-        self.assertIn("EXTRA_KEY", command)
         with tempfile.TemporaryDirectory() as tmp:
-            agent = SimpleNamespace(_max_human_turns=3, _persona="quickstart", _simulator_model="test",
-                                    logs_dir=Path(tmp), _claude_call=(command, env))
+            agent = SimulatedUserClaudeCode(logs_dir=Path(tmp), model_name="test", persona="quickstart",
+                                            max_human_turns=3, simulator_model="test")
             turns = [([], "Choose?"), ([], "Done.")]
-            sandbox = SimpleNamespace(exec=AsyncMock(side_effect=[SimpleNamespace(stdout=transcript(*turns[:i]))
-                                                                  for i in (1, 2)]))
-            with patch.object(ClaudeCode, "run", new_callable=AsyncMock), \
-                 patch.object(ClaudeCode, "exec_as_agent", new_callable=AsyncMock) as resume, \
+            ok = SimpleNamespace(return_code=0, stdout="", stderr="")
+            results = [ok, ok, SimpleNamespace(stdout=transcript(*turns[:1])), ok, SimpleNamespace(stdout=transcript(*turns))]
+            sandbox = SimpleNamespace(exec=AsyncMock(side_effect=results), upload_dir=AsyncMock())
+            host = {key: "host-only" for key in ("LANGSMITH_API_KEY", "ANTHROPIC_API_KEY", "CC_LANGSMITH_API_KEY",
+                                                 "CLAUDE_CODE_OAUTH_TOKEN", "AWS_BEARER_TOKEN_BEDROCK")}
+            host.update(CC_LANGSMITH_PLUGIN_DIR=tmp, ANTHROPIC_BASE_URL="https://example.org")
+            trace = {"HARBOR_LANGSMITH_PARENT": "parent", "LANGSMITH_PROJECT": "experiment"}
+            with patch.dict(os.environ, host, clear=True), patch("harbor_langsmith.nesting.get", return_value=trace), \
                  patch("mda_sim_agent.simulate_reply", side_effect=["Default", "<stop>"]):
-                instance = object.__new__(SimulatedUserClaudeCode)
-                instance.__dict__.update(vars(agent))
-                await instance.run("Setup", sandbox, None)
-                resume.assert_awaited_once()
-                self.assertIn("--resume " + SESSION, resume.await_args.args[1])
+                await agent.run("Setup", sandbox, None)
+            calls = [call.kwargs for call in sandbox.exec.await_args_list if "env" in call.kwargs]
+            self.assertEqual(len(calls), 3)
+            self.assertIn("--resume " + SESSION, calls[-1]["command"])
+            self.assertNotIn("host-only", str(calls))
+            for call in calls:
+                env = call["env"]
+                self.assertEqual(env["ANTHROPIC_BASE_URL"], "https://gateway.smith.langchain.com/anthropic")
+                self.assertEqual(env["ANTHROPIC_API_KEY"], PROXY_PLACEHOLDER)
+                self.assertEqual(env["CC_LANGSMITH_API_KEY"], PROXY_PLACEHOLDER)
+                self.assertEqual(env["CC_LANGSMITH_PARENT_DOTTED_ORDER"], "parent")
+                self.assertEqual(env["CC_LANGSMITH_PROJECT"], "experiment")
             log = json.loads((Path(tmp) / "interaction.json").read_text())
             self.assertEqual(log["stopped"], "simulated user stopped")
             self.assertEqual(len(log["turns"]), 4)
+
+    def test_sandbox_requires_exact_delegation(self):
+        from allowlist import ManagedAgentEvalEnvironment
+
+        permissions = ["gateway:invoke", "workspaces:read", "runs:create"]
+        expected = {"mode": "EXPLICIT", "permissions": permissions}
+        environment = Mock()
+        environment._create_sandbox_payload.return_value = {"snapshot_id": "snapshot"}
+        client = environment._create_sandbox_client.return_value
+        box = client.create_sandbox.return_value
+        box.access_delegation = expected
+        self.assertIs(ManagedAgentEvalEnvironment._create_sandbox(environment, None), box)
+        grant = client.create_sandbox.call_args.kwargs["access_delegation"]
+        self.assertEqual(grant["mode"], "EXPLICIT")
+        self.assertCountEqual(grant["permissions"], permissions)
+        client.delete_sandbox.assert_not_called()
+        for bad in (None, {"mode": "INHERIT"}, {**expected, "permissions": permissions + ["deployments:create"]}):
+            with self.subTest(grant=bad):
+                client.reset_mock()
+                box.access_delegation = bad
+                with self.assertRaisesRegex(RuntimeError, "sandbox permissions"):
+                    ManagedAgentEvalEnvironment._create_sandbox(environment, None)
+                client.delete_sandbox.assert_called_once_with(box.id, headers=environment._langsmith_client_headers())
+                client.close.assert_called_once()
+
+    def test_no_chained_delegation(self):
+        from mda_sim import PROXY_PLACEHOLDER
+
+        with patch.dict(os.environ, LANGSMITH_API_KEY=PROXY_PLACEHOLDER):
+            harness.check_mda_access(offline=True)
+            with self.assertRaisesRegex(RuntimeError, "direct workspace key"):
+                harness.check_mda_access()
 
 
 @unittest.skipIf(harness is None, "needs the Harbor tool environment")
