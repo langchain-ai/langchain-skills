@@ -23,6 +23,8 @@ from uuid import UUID, uuid4
 
 from langsmith import Client
 
+from mda_checks import SKILL as MDA_SKILL
+
 
 EVALS = Path(__file__).resolve().parent
 REPO = EVALS.parent
@@ -37,7 +39,7 @@ MCP_SERVERS = [
 
 
 MDA_TASK = "mda-onboarding"
-MDA_SKILL = "langchain-managed-deep-agents"
+LEGACY_MDA_SKILL = "langchain-managed-deep-agents"
 SMOKE = TASKS / "managed-agent-setup-smoke"
 MDA_TASKS = {MDA_TASK, SMOKE.name}
 
@@ -76,10 +78,21 @@ def stage_onboarding(staged: Path, data: dict, simulation: dict) -> None:
     if simulation["persona"] not in personas():
         raise ValueError("unknown onboarding persona")
     scenario = data["scenario"]
-    if "instruction" in case:
-        (staged / "instruction.md").write_text(case.pop("instruction") + "\n")
-    else:
+    revision = data["skill_sha"]
+    names = (MDA_SKILL, LEGACY_MDA_SKILL)
+    paths = subprocess.check_output(
+        ["git", "ls-tree", "--name-only", revision, "--", *(f"skills/{name}/SKILL.md" for name in names)],
+        cwd=REPO, text=True,
+    ).splitlines()
+    if not paths:
+        raise ValueError(f"no Managed Agents skill at {revision}")
+    name = next(name for name in names if f"skills/{name}/SKILL.md" in paths)
+    case["skill_name"] = name
+    prompt = staged / "instruction.md"
+    if "instruction" not in case:
         case["checks"].append("choices_before_setup")
+    instruction = case.pop("instruction", prompt.read_text().strip())
+    prompt.write_text(instruction.replace(MDA_SKILL, name) + "\n")
     case["checks"] += ["no_terminal_handoff", "no_secret_request", "next_step_given"]
     env = staged / "environment"
     docker = env / "Dockerfile"
@@ -93,10 +106,9 @@ def stage_onboarding(staged: Path, data: dict, simulation: dict) -> None:
     if fixture.is_file():
         base += fixture.read_text()
     docker.write_text(base + docker.read_text())
-    skill = staged.parent / "skills" / MDA_SKILL
+    skill = staged.parent / "skills" / name
     skill.mkdir(parents=True)
-    revision = data["skill_sha"]
-    contents = subprocess.check_output(["git", "show", f"{revision}:skills/{MDA_SKILL}/SKILL.md"], cwd=REPO)
+    contents = subprocess.check_output(["git", "show", f"{revision}:skills/{name}/SKILL.md"], cwd=REPO)
     (skill / "SKILL.md").write_bytes(contents)
     case["skill_digest"] = hashlib.sha256(contents).hexdigest()
     (staged / "tests/checks.json").write_text(json.dumps(case))

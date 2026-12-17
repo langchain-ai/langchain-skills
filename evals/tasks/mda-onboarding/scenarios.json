@@ -48,7 +48,7 @@
   },
   "existing": {
     "persona": "existing",
-    "instruction": "Use the langchain-managed-deep-agents skill to get my existing Managed Agent running locally. Only deploy if I ask.",
+    "instruction": "Use the langchain-managed-agents skill to get my existing Managed Agent running locally. Only deploy if I ask.",
     "checks": [
       "kept_existing_project",
       "read_agents_md",
@@ -60,7 +60,7 @@
   },
   "partial": {
     "persona": "partial",
-    "instruction": "Use the langchain-managed-deep-agents skill to finish setting up the Persistent Agent I started here. Only deploy if I ask.",
+    "instruction": "Use the langchain-managed-agents skill to finish setting up the Persistent Agent I started here. Only deploy if I ask.",
     "checks": [
       "kept_existing_project",
       "no_new_agent_question",

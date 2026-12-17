@@ -40,10 +40,10 @@ class SimulatorTests(unittest.TestCase):
         with patch.dict(os.environ, LANGSMITH_API_KEY="workspace", ANTHROPIC_BASE_URL="https://example.org"), \
              patch("mda_sim.urlopen") as send:
             send.return_value.__enter__.return_value.read.return_value = '{"stop_reason":"refusal"}'
-            simulate_reply("quickstart", "What should it do?", "moonshotai/kimi-k3")
+            simulate_reply("quickstart", "What should it do?")
             request = send.call_args.args[0]
-            self.assertEqual(request.full_url, "https://gateway.smith.langchain.com/v1/messages")
-            self.assertEqual(json.loads(request.data)["model"], "moonshotai/kimi-k3")
+            self.assertEqual(request.full_url, "https://gateway.smith.langchain.com/anthropic/v1/messages")
+            self.assertEqual(json.loads(request.data)["model"], "claude-haiku-5-5")
             self.assertEqual(request.get_header("X-api-key"), "workspace")
 
     def test_last_result_and_persona_prompt(self):
@@ -83,17 +83,14 @@ class AdapterTests(unittest.IsolatedAsyncioTestCase):
             with patch.dict(os.environ, host, clear=True), patch("harbor_langsmith.nesting.get", return_value=trace), \
                  patch("mda_sim_agent.simulate_reply", side_effect=["Default", "<stop>"]) as reply:
                 await agent.run("Setup", sandbox, None)
-            reply.assert_any_call("quickstart", "Choose?", "moonshotai/kimi-k3")
+            reply.assert_any_call("quickstart", "Choose?", "claude-haiku-5-5")
             calls = [call.kwargs for call in sandbox.exec.await_args_list if "env" in call.kwargs]
             self.assertEqual(len(calls), 3)
             self.assertIn("--resume " + SESSION, calls[-1]["command"])
             self.assertNotIn("host-only", str(calls))
             for call in calls:
                 env = call["env"]
-                self.assertEqual(env["ANTHROPIC_BASE_URL"], "https://gateway.smith.langchain.com")
-                for key in ("ANTHROPIC_MODEL", "ANTHROPIC_DEFAULT_HAIKU_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL",
-                            "ANTHROPIC_DEFAULT_OPUS_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL"):
-                    self.assertEqual(env[key], "moonshotai/kimi-k3")
+                self.assertEqual(env["ANTHROPIC_BASE_URL"], "https://gateway.smith.langchain.com/anthropic")
                 self.assertEqual(env["ANTHROPIC_API_KEY"], PROXY_PLACEHOLDER)
                 self.assertEqual(env["CC_LANGSMITH_API_KEY"], PROXY_PLACEHOLDER)
                 self.assertEqual(env["CC_LANGSMITH_PARENT_DOTTED_ORDER"], "parent")

@@ -18,6 +18,7 @@ from harbor.agents.installed.claude_code import ClaudeCode
 from mda_sim import (
     GATEWAY,
     PROXY_PLACEHOLDER,
+    SIMULATOR_MODEL,
     STOP,
     last_result,
     resume_command,
@@ -26,12 +27,9 @@ from mda_sim import (
 
 TRANSCRIPT = "/logs/agent/claude-code.txt"
 AGENT_ENV_FILE = "/tmp/mda-agent-env.sh"
-MODEL_SETTINGS = {
-    "ANTHROPIC_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL", "ANTHROPIC_DEFAULT_OPUS_MODEL",
-    "ANTHROPIC_DEFAULT_HAIKU_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL",
-}
 AGENT_SETTINGS = {
-    "CLAUDE_CODE_MAX_OUTPUT_TOKENS",
+    "ANTHROPIC_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL", "ANTHROPIC_DEFAULT_OPUS_MODEL",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL", "CLAUDE_CODE_MAX_OUTPUT_TOKENS",
     "FORCE_AUTO_BACKGROUND_TASKS", "ENABLE_BACKGROUND_TASKS", "CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING",
     "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "IS_SANDBOX", "MAX_THINKING_TOKENS", "CLAUDE_CONFIG_DIR",
     "TRACE_TO_LANGSMITH", "CC_LANGSMITH_PARENT_DOTTED_ORDER", "CC_LANGSMITH_PROJECT",
@@ -39,11 +37,10 @@ AGENT_SETTINGS = {
 }
 
 
-def delegated_env(env: dict[str, str], model: str) -> dict[str, str]:
+def delegated_env(env: dict[str, str]) -> dict[str, str]:
     """Pass settings, never the host credentials Harbor adds for Claude and tracing."""
     return {
         **{key: value for key, value in env.items() if key in AGENT_SETTINGS},
-        **dict.fromkeys(MODEL_SETTINGS, model),
         "ANTHROPIC_BASE_URL": GATEWAY,
         "ANTHROPIC_API_KEY": PROXY_PLACEHOLDER,
         "CC_LANGSMITH_API_KEY": PROXY_PLACEHOLDER,
@@ -53,12 +50,11 @@ def delegated_env(env: dict[str, str], model: str) -> dict[str, str]:
 
 class SimulatedUserClaudeCode(ClaudeCode):
     def __init__(self, *args: Any, persona: str | None = None, max_human_turns: int = 0,
-                 **kwargs: Any) -> None:
+                 simulator_model: str = SIMULATOR_MODEL, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        if not self.model_name:
-            raise ValueError("Managed Agent evaluations require a model ID")
         self._persona = persona
         self._max_human_turns = int(max_human_turns) if persona else 0
+        self._simulator_model = simulator_model
         self._claude_call: tuple[str, dict[str, str] | None] | None = None
 
     async def install(self, environment) -> None:
@@ -68,7 +64,7 @@ class SimulatedUserClaudeCode(ClaudeCode):
         await self.exec_as_root(environment, command=f"npm install -g @anthropic-ai/claude-code@{self._version}")
 
     async def exec_as_agent(self, environment, command, env=None, cwd=None, timeout_sec=None):
-        env = delegated_env(env or {}, self.model_name)
+        env = delegated_env(env or {})
         if "claude --verbose" in command:
             command = (
                 "echo 'unset ANTHROPIC_API_KEY ANTHROPIC_BASE_URL LANGSMITH_API_KEY CC_LANGSMITH_API_KEY' "
@@ -99,7 +95,7 @@ class SimulatedUserClaudeCode(ClaudeCode):
                 if turn == self._max_human_turns:
                     stopped = "max_human_turns reached"
                     break
-                reply = await asyncio.to_thread(simulate_reply, self._persona, result["result"], self.model_name)
+                reply = await asyncio.to_thread(simulate_reply, self._persona, result["result"], self._simulator_model)
                 if reply == STOP:
                     stopped = "simulated user stopped"
                     break
@@ -110,7 +106,7 @@ class SimulatedUserClaudeCode(ClaudeCode):
             # Host-side only: the verifier in the sandbox never sees the simulator's words.
             self.logs_dir.mkdir(parents=True, exist_ok=True)
             (self.logs_dir / "interaction.json").write_text(json.dumps(
-                {"persona": self._persona, "simulator_model": self.model_name,
+                {"persona": self._persona, "simulator_model": self._simulator_model,
                  "max_human_turns": self._max_human_turns, "stopped": stopped, "turns": log}, indent=2) + "\n")
 
 

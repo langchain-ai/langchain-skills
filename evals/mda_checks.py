@@ -18,7 +18,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-SKILL = "langchain-managed-deep-agents"
+SKILL = "langchain-managed-agents"
 SKIP_DIRS = {".venv", ".git", ".mda", "node_modules", "__pycache__", ".claude", ".agents", ".deepagents"}
 LEVELS = ["none", "synced", "built", "served", "invoked"]
 SECRET_PATTERNS = {
@@ -130,10 +130,10 @@ def first_build_turn(turns: list[dict]) -> int | None:
                  if any(BUILD.search(p) for c in turn["commands"] for p in parts_of(c))), None)
 
 
-def activation(turns: list[dict], exposes_events: bool = True) -> dict:
-    if any(SKILL in skill for turn in turns for skill in turn["skills"]):
+def activation(turns: list[dict], exposes_events: bool = True, *, skill_name: str = SKILL) -> dict:
+    if any(skill_name in skill for turn in turns for skill in turn["skills"]):
         return {"value": "loaded", "passed": True}
-    marker = f"{SKILL}/SKILL.md"
+    marker = f"{skill_name}/SKILL.md"
     if any(marker in item for turn in turns for item in turn["reads"] + turn["commands"]):
         return {"value": "read", "passed": True}
     return {"value": "none", "passed": False} if exposes_events else {"value": "unknown", "passed": None}
@@ -466,7 +466,7 @@ def run_checks(turns: list[dict], workspace: Path, config: dict, env: dict[str, 
     costs = [(turn.get("result") or {}).get("total_cost_usd") for turn in turns]
     return {
         **results,
-        "activation": activation(turns),
+        "activation": activation(turns, skill_name=config.get("skill_name", SKILL)),
         "human_turns": human_turns(turns),
         "agent_cost_usd": round(sum(costs), 4) if costs and all(type(c) in (int, float) for c in costs) else None,
         "agent_turn_ms": sum(d for turn in turns if isinstance(d := (turn.get("result") or {}).get("duration_ms"), int)),
@@ -486,8 +486,9 @@ def main() -> None:
     report = run_checks(turns, args.workspace, config, dict(os.environ))
     args.out.mkdir(parents=True, exist_ok=True)
     if config.get("skill_digest"):
-        installed = Path("/logs/agent/sessions/skills") / SKILL / "SKILL.md"
-        copies = [installed, *args.workspace.glob(f"**/.claude/skills/{SKILL}/SKILL.md")]
+        skill_name = config["skill_name"]
+        installed = Path("/logs/agent/sessions/skills") / skill_name / "SKILL.md"
+        copies = [installed, *args.workspace.glob(f"**/.claude/skills/{skill_name}/SKILL.md")]
         report["skill_revision"] = {"passed": all(
             p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest() == config["skill_digest"] for p in copies
         )}

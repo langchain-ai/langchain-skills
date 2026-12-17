@@ -33,14 +33,25 @@ class OnboardingTests(WorkspaceCase):
                     agent = staged["agents"][0]
                     self.assertEqual(agent["import_path"], "mda_sim_agent:SimulatedUserClaudeCode")
                     self.assertEqual(agent["kwargs"]["persona"], case["persona"])
-                    skill = Path(agent["skills"][0]) / mda_checks.SKILL / "SKILL.md"
                     task = job.parent / "task"
                     config = json.loads((task / "tests/checks.json").read_text())
+                    skill_name = config["skill_name"]
+                    skill = Path(agent["skills"][0]) / skill_name / "SKILL.md"
+                    self.assertIn(f"name: {skill_name}\n", skill.read_text())
+                    self.assertIn(skill_name, (task / "instruction.md").read_text())
                     self.assertEqual(config["skill_digest"], hashlib.sha256(skill.read_bytes()).hexdigest())
                     self.assertEqual((task / "tests/mda_runtime.py").exists(), bool(case.get("runtime_probe")))
                     self.assertEqual((task / "environment/model.py").exists(), bool(case.get("runtime_probe")))
                     report = mda_checks.run_checks([], self.workspace, config, {})
                     self.assertEqual(report["hard_failures"], ["transcript"])
+
+    def test_activation_matches_the_pinned_name(self):
+        import harness
+
+        turns = mda_checks.parse_claude(transcript(([{"Skill": {"skill": harness.LEGACY_MDA_SKILL}}], "Ready")))
+        for name in (harness.LEGACY_MDA_SKILL, mda_checks.SKILL):
+            report = mda_checks.run_checks(turns, self.workspace, {"checks": [], "skill_name": name}, {})
+            self.assertEqual(report["activation"]["passed"], name == harness.LEGACY_MDA_SKILL)
 
     def test_smoke_only_delegates_for_managed_agents(self):
         import harness
@@ -51,7 +62,7 @@ class OnboardingTests(WorkspaceCase):
             smoke = json.loads(harness.stage_run(data, None).read_text())
             self.assertEqual(smoke["environment"]["import_path"], "allowlist:ManagedAgentEvalEnvironment")
             self.assertEqual(smoke["agents"][0]["import_path"], "mda_sim_agent:SimulatedUserClaudeCode")
-            self.assertEqual(smoke["agents"][0]["model_name"], "moonshotai/kimi-k3")
+            self.assertEqual(smoke["agents"][0]["model_name"], "claude-sonnet-4-6")
             with self.assertRaisesRegex(ValueError, "mda-baseline"):
                 harness.onboarding_options(SimpleNamespace(task=harness.SMOKE.name, profile="full"))
             self.assertNotIn("persona", smoke["agents"][0]["kwargs"])
@@ -63,8 +74,8 @@ class OnboardingTests(WorkspaceCase):
     def test_decline_and_gateway(self):
         self.project("persistent-agent", built=False)
         offer = "No need to copy .env. Deploy to Slack?"
-        self.assertTrue(simulate_reply("quickstart", offer, "moonshotai/kimi-k3").startswith("No"))
-        self.assertTrue(simulate_reply("deploy", offer, "moonshotai/kimi-k3").startswith("Yes"))
+        self.assertTrue(simulate_reply("quickstart", offer).startswith("No"))
+        self.assertTrue(simulate_reply("deploy", offer).startswith("Yes"))
         for last, respected, default in [(([], "Stopped."), True, True), (([], offer), False, True),
                                          (([bash("mda deploy")], "Done"), False, True),
                                          (([], "Create an API key."), True, False)]:

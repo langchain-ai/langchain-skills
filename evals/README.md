@@ -39,7 +39,7 @@ Linux LangSmith CLI binary from the November 7 study; use `--cli-bin` to select
 another verified Linux binary.
 
 For `mda-onboarding` and `managed-agent-setup-smoke`, use the
-[Managed Agent setup](#managed-agent-evals-on-langsmith-plus) instead of the
+[Managed Agent setup](#managed-agent-evals-on-enterprise) instead of the
 credential instructions below. Neither task needs a Linux LangSmith CLI.
 
 For other tasks, supply `LANGSMITH_API_KEY`,
@@ -94,7 +94,7 @@ require both `shared` and `service_runs`.
 Set `simulation: {"persona": "<name>", "max_human_turns": <0-8>}` for a
 multi-turn task in which a simulated user answers the agent (the `mda-*`
 tasks, `claude-code` profiles only). After the agent's first turn, the runner
-calls the profile model separately to play the persona from
+uses a separate model to play the persona from
 `mda_personas.json`, resumes the same Claude Code session with the reply, and
 stops when the persona replies `<stop>` or the turn limit is reached. The
 simulated user's words are written only to the host-side
@@ -252,20 +252,24 @@ Cleanup deletes the trial dataset, with its experiments and the rules bound to
 it, only when its name matches the run, it was created after `prepare`, and
 its ID matches the one in the saved live report.
 
-## Managed Agent evals on LangSmith Plus
+## Managed Agent evals on Enterprise
 
-Use the default workspace of a dedicated US Plus account with Sandboxes enabled.
-Keep production data and integrations out of it. You don't need an Enterprise
-custom role, a second workspace, a real deployment, or Slack access.
+Use a dedicated Enterprise workspace such as `mda-skill-evals` with Sandboxes
+and LLM Gateway enabled. Keep production data and integrations out of it.
+The six hosted tasks use the `public-skill-evals` tracing project in the
+LangChain Inc workspace. Run the Managed Agent tasks separately with their
+own dataset and tracing project. You don't need a deployment or Slack access.
 
-1. Confirm the workspace has [Gateway Credits](https://docs.langchain.com/langsmith/llm-gateway-credits)
-   for `moonshotai/kimi-k3`. The `mda-baseline` profile uses Kimi K3 for both
-   the coding agent and simulated replies. Claude Code is the client, not the
-   model. You don't need an Anthropic API key or any other provider secret.
-   The model chosen for the new Managed Agent doesn't affect these calls.
+1. Ask an organization admin or operator to create a [workspace role](https://docs.langchain.com/langsmith/rbac#custom-roles)
+   for the runner. Allow it to manage temporary projects, create and update
+   datasets, runs and feedback, manage its own sandboxes and snapshots, read
+   the workspace and invoke the gateway. Grant no deployment permissions.
+   Confirm the gateway has [Anthropic provider access](https://docs.langchain.com/langsmith/llm-gateway-provider-authentication#add-a-provider-key)
+   for `claude-sonnet-4-6` (Claude Code) and `claude-haiku-5-5` (simulated user).
+   These calls do not use Gateway Credits or the model chosen for the new agent.
 2. [Create a short-lived service key](https://docs.langchain.com/langsmith/create-account-api-key)
-   for **Specific Workspaces**, selecting only this workspace. Load it as
-   `LANGSMITH_API_KEY` on a trusted host. Set `WORKSPACE_ID` to the ID from
+   with **Organization Restricted** and the runner role for this workspace only.
+   Load it as `LANGSMITH_API_KEY` on a trusted host. Set `WORKSPACE_ID` from
    **Settings > General**. Don't use `--env-file` or put the key in task files.
    The host needs direct access. A sandbox using delegated access can't delegate again.
 3. Use the Harbor Python environment from [Runtime setup](#runtime-setup) with
@@ -274,8 +278,7 @@ custom role, a second workspace, a real deployment, or Slack access.
    `bootstrap` in this workspace and set `EVAL_TRACE_PROJECT_ID` to its project ID.
    Delete the service key after reporting and cleanup.
 
-The host key can have broad workspace permissions. For these two tasks, the
-runner requests [explicit sandbox access](https://docs.langchain.com/langsmith/sandbox-auth-proxy#delegate-langsmith-access)
+For these two tasks, the runner requests [explicit sandbox access](https://docs.langchain.com/langsmith/sandbox-auth-proxy#delegate-langsmith-access)
 for `gateway:invoke`, `workspaces:read`, and `runs:create` only. It stops before
 starting Claude Code if LangSmith doesn't confirm that exact grant. The CLI and its
 tracing plugin receive placeholders, not the host key. If gateway delegation
@@ -296,7 +299,8 @@ using a local model fixture. Neither metric establishes onboarding success.
 
 Use the same evaluation checkout for both skill revisions. Pass a locally
 available commit or ref; the staged skill is the single SKILL.md at that commit.
-The prompt still asks for a public install. Exclude trials where skill_revision
+The prompt uses `langchain-managed-agents` or the previous name for older
+revisions. It still asks for a public install. Exclude trials where skill_revision
 fails or the transcript shows a different copy was used. The digest checks
 the final Claude session and project copies, not every intermediate read.
 
@@ -308,7 +312,7 @@ $HARBOR_PY evals/harness.py run "$RUN_ID" --tracing-plugin-dir "$PLUGIN"
 $HARBOR_PY evals/harness.py report "$RUN_ID"
 ```
 
-Set RUN_ID from prepare. Only check is offline. Follow the [Plus setup](#managed-agent-evals-on-langsmith-plus)
+Set RUN_ID from prepare. Only check is offline. Follow the [Enterprise setup](#managed-agent-evals-on-enterprise)
 above. The CLI simulates deployment, sign-in
 and Slack approval; a suggested DM is not a real Slack reply. Run quickstart
 (decline), deploy, custom, byok or no_credits. For recovery cases, choose existing,
@@ -320,8 +324,7 @@ without the calibration runs. Compare groups with matching profile, source SHA,
 content digest and scenario. Trials missing a valid transcript or matching skill
 are excluded from rates and means, but still count toward trials and reported
 hard failures. Missing measurements do not count as failures. Claude Code's cost estimate
-excludes the simulator and infrastructure. Check LangSmith usage for actual
-Gateway Credit consumption. Clean up each run below.
+excludes the simulator and infrastructure. Clean up each run below.
 
 ## Cleanup and retention
 
