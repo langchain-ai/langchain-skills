@@ -125,8 +125,10 @@ account for its uncertainty.
   App when reviewers need a tailored view of the trace, judge explanation, and
   related context; follow the current Custom App scaffold and docs.
 - **Monitor and respond:** Chart confirmed case counts or rates over time and
-  alert on that feedback key. Prefer counts for sparse traffic and rates when
-  volume supports them; check historical behavior before choosing a threshold.
+  create a **Feedback Score** alert on that feedback key. The alert averages
+  the key's scores over a window of recent minutes; you choose the operator,
+  threshold, and window, not the aggregation. Check historical behavior with
+  the alert preview before choosing a threshold.
 - **Enrich Engine:** If using Engine, let evaluation feedback on traces inform
   issue discovery. Keep feedback keys and comments clear so the resulting issue
   evidence is interpretable.
