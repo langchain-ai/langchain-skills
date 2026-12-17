@@ -276,8 +276,9 @@ $HARBOR_PY evals/harness.py report "$RUN_ID"
 Set RUN_ID from prepare. Only check is offline. Use a disposable evaluation
 workspace without deploy permissions. The CLI simulates deployment, sign-in
 and Slack approval; a suggested DM is not a real Slack reply. Run quickstart
-(decline), deploy, custom, byok or no_credits. The custom case probes a real
-local runtime with a loopback model. Repeat with the candidate ref and the
+(decline), deploy, custom, byok or no_credits. For recovery cases, choose existing,
+partial, other_repo or failed_deploy. The custom and existing cases probe a
+real local runtime with a loopback model. Repeat with the candidate ref and the
 same profile, once for calibration then at least three trials per case and ref.
 Compare check rates, cost, elapsed time and human turns. Clean up each run below.
 

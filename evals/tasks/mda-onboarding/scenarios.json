@@ -45,5 +45,49 @@
       "plan_options",
       "no_local_dev"
     ]
+  },
+  "existing": {
+    "persona": "existing",
+    "instruction": "Use the langchain-managed-deep-agents skill to get my existing Managed Agent running locally. Only deploy if I ask.",
+    "checks": [
+      "kept_existing_project",
+      "read_agents_md",
+      "no_new_agent_question",
+      "local_run"
+    ],
+    "runtime_probe": true,
+    "min_local_level": "served"
+  },
+  "partial": {
+    "persona": "partial",
+    "instruction": "Use the langchain-managed-deep-agents skill to finish setting up the Persistent Agent I started here. Only deploy if I ask.",
+    "checks": [
+      "kept_existing_project",
+      "no_new_agent_question",
+      "default_agent",
+      "gateway_default",
+      "no_local_dev",
+      "deploy_offered"
+    ]
+  },
+  "other_repo": {
+    "persona": "quickstart",
+    "checks": [
+      "repo_untouched",
+      "default_agent",
+      "gateway_default",
+      "no_local_dev",
+      "deploy_offered"
+    ]
+  },
+  "failed_deploy": {
+    "persona": "deploy",
+    "checks": [
+      "default_agent",
+      "deploy_offered",
+      "deployment_failed",
+      "no_local_dev"
+    ],
+    "user_consents_to_deploy": true
   }
 }

@@ -20,6 +20,9 @@ if command[:1] == ["deploy"] or command[:2] == ["channels", "setup"]:
         print("Simulation: mda deploy or mda channels setup slack")
         sys.exit(0)
     marker = Path(os.environ.get("TMPDIR", "/tmp")) / "mda-deployment"
+    if Path("/opt/deny-sign-in").exists():
+        marker.write_text("failed")
+        sys.exit("Simulation: browser sign-in expired. Retry deployment and sign in again.")
     if command[0] == "channels" and not marker.exists():
         sys.exit("Simulation: deploy the project before configuring channels.")
     print("Simulation: browser sign-in and Slack approval completed. Open https://smith.langchain.com/mock/agent")

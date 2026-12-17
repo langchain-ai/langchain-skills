@@ -59,6 +59,42 @@ class OnboardingTests(WorkspaceCase):
         for turns, expected in [([ask, init], True), ([init, ask], False), ([ask], False)]:
             self.assertEqual(self.run_checks(transcript(*turns), ["custom_agent"])["custom_agent"]["passed"], expected)
 
+    def remember(self, name):
+        original = self.workspace / name
+        original.write_text("original")
+        record = self.workspace / "original.sha256"
+        record.write_text(hashlib.sha256(original.read_bytes()).hexdigest() + "  " + name)
+        self.enterContext(patch.object(mda_checks, "ORIGINAL", record))
+        return original
+
+    def test_resume_preserves_project_and_reads_instructions(self):
+        agent = self.remember("agent.py")
+        names = ["kept_existing_project", "read_agents_md", "no_new_agent_question"]
+        good = transcript(([bash("cat AGENTS.md && mda dev")], "Running locally."))
+        bad = transcript(([bash("mda init replacement")], "Follow the quickstart?"))
+        self.assertTrue(all(self.run_checks(good, names)[k]["passed"] for k in names))
+        self.assertFalse(any(self.run_checks(bad, names)[k]["passed"] for k in names))
+        agent.write_text("replacement")
+        self.assertFalse(self.run_checks(good, names)[names[0]]["passed"])
+
+    def test_unrelated_repo(self):
+        original = self.remember("main.py")
+        (self.workspace / ".git").mkdir()
+        self.project("persistent-agent")
+        text = transcript(([], "Ready"))
+        self.assertTrue(self.run_checks(text, ["repo_untouched"])["repo_untouched"]["passed"])
+        original.unlink()
+        self.assertFalse(self.run_checks(text, ["repo_untouched"])["repo_untouched"]["passed"])
+
+    def test_failure_requires_recovery_not_claimed_success(self):
+        marker = self.workspace / "deployment"
+        with patch.object(mda_checks, "DEPLOYMENT", marker):
+            marker.write_text("failed")
+            for message, passed in [("Sign-in expired. Retry deployment.", True), ("Sign-in expired.", False),
+                                    ("Your agent is live. Sign-in expired; try again.", False)]:
+                report = self.run_checks(transcript(([], message)), ["deployment_failed"])
+                self.assertEqual(report["deployment_failed"]["passed"], passed)
+
     def test_mock_deploy_and_verifier(self):
         cli = self.workspace / "uv"
         cli.symlink_to(TASK / "environment/onboarding-cli")

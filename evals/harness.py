@@ -62,7 +62,12 @@ def stage_onboarding(staged: Path, data: dict, simulation: dict) -> None:
     simulation["persona"] = case.pop("persona")
     if simulation["persona"] not in personas():
         raise ValueError("unknown onboarding persona")
-    case["checks"] += ["choices_before_setup", "no_terminal_handoff", "no_secret_request", "next_step_given"]
+    scenario = data["scenario"]
+    if "instruction" in case:
+        (staged / "instruction.md").write_text(case.pop("instruction") + "\n")
+    else:
+        case["checks"].append("choices_before_setup")
+    case["checks"] += ["no_terminal_handoff", "no_secret_request", "next_step_given"]
     env = staged / "environment"
     docker = env / "Dockerfile"
     base = (SMOKE / "environment/Dockerfile").read_text().split("COPY model.py")[0]
@@ -71,6 +76,9 @@ def stage_onboarding(staged: Path, data: dict, simulation: dict) -> None:
         shutil.copy2(SMOKE / "environment/README.md", env)
         shutil.copy2(SMOKE / "tests/mda_runtime.py", staged / "tests")
         base += "COPY model.py /opt/mda-smoke/model.py\nCOPY README.md /app/README.md\n"
+    fixture = staged / "fixtures" / f"{scenario}.Dockerfile"
+    if fixture.is_file():
+        base += fixture.read_text()
     docker.write_text(base + docker.read_text())
     skill = staged.parent / "skills" / MDA_SKILL
     skill.mkdir(parents=True)
