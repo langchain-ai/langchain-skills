@@ -15,9 +15,8 @@ from urllib.request import Request, urlopen
 from mda_checks import DEPLOY_WORDS, parse_claude, questions
 
 PERSONAS = Path(__file__).resolve().parent / "mda_personas.json"
-GATEWAY = "https://gateway.smith.langchain.com/anthropic"
+GATEWAY = "https://gateway.smith.langchain.com"
 PROXY_PLACEHOLDER = "lsv2_delegated_via_sandbox_proxy"
-SIMULATOR_MODEL = "claude-haiku-5-5"
 STOP = "<stop>"
 _PRINT = re.compile(r"--print -- .*? 2>&1 </dev/null \| tee ", re.S)
 
@@ -61,14 +60,14 @@ def resume_command(first_command: str, session_id: str, reply: str) -> str:
     return command
 
 
-def simulate_reply(persona: str, agent_message: str, model: str = SIMULATOR_MODEL) -> str:
+def simulate_reply(persona: str, agent_message: str, model: str) -> str:
     """One reply from the simulated user, or STOP. Runs on the host, never in the sandbox."""
     if any(re.search(DEPLOY_WORDS, q, re.I) for q in questions(agent_message)):
         if persona == "deploy":
             return "Yes, deploy to Slack with simulated sign-in and approval only."
         if persona in {"quickstart", "byok", "partial"}:
             return "No, don't deploy. Stop here."
-    payload = {"model": model, "max_tokens": 1024, "output_config": {"effort": "low"},
+    payload = {"model": model, "max_tokens": 1024,
                "system": system_prompt(persona), "messages": [{"role": "user", "content": agent_message}]}
     request = Request(f"{GATEWAY}/v1/messages", data=json.dumps(payload).encode(), headers={
         "Content-Type": "application/json", "anthropic-version": "2023-06-01",

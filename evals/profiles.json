@@ -27,7 +27,7 @@
     "skills": [],
     "documentation_mcp": true,
     "agent": "claude-code",
-    "model": "claude-sonnet-4-6",
+    "model": "moonshotai/kimi-k3",
     "agent_version": "2.1.292",
     "max_budget_usd": "5.00"
   }

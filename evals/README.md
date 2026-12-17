@@ -94,7 +94,7 @@ require both `shared` and `service_runs`.
 Set `simulation: {"persona": "<name>", "max_human_turns": <0-8>}` for a
 multi-turn task in which a simulated user answers the agent (the `mda-*`
 tasks, `claude-code` profiles only). After the agent's first turn, the runner
-sends the agent's last message to a small model playing the persona from
+calls the profile model separately to play the persona from
 `mda_personas.json`, resumes the same Claude Code session with the reply, and
 stops when the persona replies `<stop>` or the turn limit is reached. The
 simulated user's words are written only to the host-side
@@ -258,14 +258,15 @@ Use the default workspace of a dedicated US Plus account with Sandboxes enabled.
 Keep production data and integrations out of it. You don't need an Enterprise
 custom role, a second workspace, a real deployment, or Slack access.
 
-1. [Add an Anthropic provider key](https://docs.langchain.com/langsmith/llm-gateway-provider-authentication#add-a-provider-key)
-   as the workspace secret `ANTHROPIC_API_KEY`. The baseline uses `claude-sonnet-4-6`
-   for Claude Code and `claude-haiku-5-5` for simulated replies. [Gateway Credits](https://docs.langchain.com/langsmith/llm-gateway-credits)
-   don't cover these models. The simulated user's plan choice doesn't change billing.
+1. Confirm the workspace has [Gateway Credits](https://docs.langchain.com/langsmith/llm-gateway-credits)
+   for `moonshotai/kimi-k3`. The `mda-baseline` profile uses Kimi K3 for both
+   the coding agent and simulated replies. Claude Code is the client, not the
+   model. You don't need an Anthropic API key or any other provider secret.
+   The model chosen for the new Managed Agent doesn't affect these calls.
 2. [Create a short-lived service key](https://docs.langchain.com/langsmith/create-account-api-key)
    for **Specific Workspaces**, selecting only this workspace. Load it as
    `LANGSMITH_API_KEY` on a trusted host. Set `WORKSPACE_ID` to the ID from
-   **Settings > General**. Don't use `--env-file` or put either key in task files.
+   **Settings > General**. Don't use `--env-file` or put the key in task files.
    The host needs direct access. A sandbox using delegated access can't delegate again.
 3. Use the Harbor Python environment from [Runtime setup](#runtime-setup) with
    a LangSmith SDK that supports `access_delegation` (tested with 0.17.0).
@@ -276,7 +277,7 @@ custom role, a second workspace, a real deployment, or Slack access.
 The host key can have broad workspace permissions. For these two tasks, the
 runner requests [explicit sandbox access](https://docs.langchain.com/langsmith/sandbox-auth-proxy#delegate-langsmith-access)
 for `gateway:invoke`, `workspaces:read`, and `runs:create` only. It stops before
-starting Claude if LangSmith doesn't confirm that exact grant. Claude and its
+starting Claude Code if LangSmith doesn't confirm that exact grant. The CLI and its
 tracing plugin receive placeholders, not the host key. If gateway delegation
 is unavailable, stop rather than forwarding a real key. The organization's
 [restricted egress policy](https://docs.langchain.com/langsmith/sandbox-auth-proxy#organization-level-restricted-egress)
@@ -318,8 +319,9 @@ After collecting reports, run `$HARBOR_PY evals/harness.py compare RUN_ID [RUN_I
 without the calibration runs. Compare groups with matching profile, source SHA,
 content digest and scenario. Trials missing a valid transcript or matching skill
 are excluded from rates and means, but still count toward trials and reported
-hard failures. Missing measurements do not count as failures. Cost covers the
-coding agent, not the simulator or infrastructure. Clean up each run below.
+hard failures. Missing measurements do not count as failures. Claude Code's cost estimate
+excludes the simulator and infrastructure. Check LangSmith usage for actual
+Gateway Credit consumption. Clean up each run below.
 
 ## Cleanup and retention
 

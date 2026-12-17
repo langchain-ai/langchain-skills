@@ -55,12 +55,12 @@ def check_mda_access(*, offline: bool = False) -> None:
 
 
 def onboarding_options(args: argparse.Namespace) -> dict:
+    if args.task in MDA_TASKS and args.profile != "mda-baseline":
+        raise ValueError("use mda-baseline for Managed Agent evals")
     if args.task != MDA_TASK:
         if args.scenario or args.skill_ref:
             raise ValueError("--scenario and --skill-ref require mda-onboarding")
         return {}
-    if args.profile != "mda-baseline":
-        raise ValueError("use mda-baseline with --skill-ref for onboarding")
     scenario = args.scenario or "quickstart"
     if scenario not in json.loads((TASKS / MDA_TASK / "scenarios.json").read_text()):
         raise ValueError(f"unknown scenario: {scenario}")
@@ -545,12 +545,9 @@ def run(args: argparse.Namespace) -> None:
     child_env = os.environ.copy()
     child_env["PYTHONPATH"] = str(EVALS) + os.pathsep + child_env.get("PYTHONPATH", "")
     if data["task"] in MDA_TASKS:
-        from mda_sim import GATEWAY
-
         if args.env_file:
             raise ValueError("Use the trusted host environment, not --env-file, for Managed Agent evals")
         check_mda_access(offline=args.print_config)
-        child_env["ANTHROPIC_BASE_URL"] = GATEWAY
     child_env["LANGSMITH_WORKSPACE_ID"] = data["workspace_id"]
     child_env["EVAL_TRACE_PROJECT_ID"] = data["trace_project_id"]
     child_env["EVAL_RUN_ID"] = data["run_id"]

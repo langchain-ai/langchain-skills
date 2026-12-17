@@ -51,6 +51,9 @@ class OnboardingTests(WorkspaceCase):
             smoke = json.loads(harness.stage_run(data, None).read_text())
             self.assertEqual(smoke["environment"]["import_path"], "allowlist:ManagedAgentEvalEnvironment")
             self.assertEqual(smoke["agents"][0]["import_path"], "mda_sim_agent:SimulatedUserClaudeCode")
+            self.assertEqual(smoke["agents"][0]["model_name"], "moonshotai/kimi-k3")
+            with self.assertRaisesRegex(ValueError, "mda-baseline"):
+                harness.onboarding_options(SimpleNamespace(task=harness.SMOKE.name, profile="full"))
             self.assertNotIn("persona", smoke["agents"][0]["kwargs"])
             data.update(task="chained-eval", profile="none", run_id="other")
             other = json.loads(harness.stage_run(data, __file__).read_text())
@@ -60,8 +63,8 @@ class OnboardingTests(WorkspaceCase):
     def test_decline_and_gateway(self):
         self.project("persistent-agent", built=False)
         offer = "No need to copy .env. Deploy to Slack?"
-        self.assertTrue(simulate_reply("quickstart", offer).startswith("No"))
-        self.assertTrue(simulate_reply("deploy", offer).startswith("Yes"))
+        self.assertTrue(simulate_reply("quickstart", offer, "moonshotai/kimi-k3").startswith("No"))
+        self.assertTrue(simulate_reply("deploy", offer, "moonshotai/kimi-k3").startswith("Yes"))
         for last, respected, default in [(([], "Stopped."), True, True), (([], offer), False, True),
                                          (([bash("mda deploy")], "Done"), False, True),
                                          (([], "Create an API key."), True, False)]:
