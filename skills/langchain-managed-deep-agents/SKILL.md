@@ -1,5 +1,5 @@
 ---
-name: langchain-managed-agents
+name: langchain-managed-deep-agents
 description: "Use when building, configuring, testing, migrating to, or deploying a LangSmith Managed Agent (called Managed Deep Agents in earlier docs) with the mda CLI (Python or TypeScript), or working from a LangSmith Studio export."
 ---
 

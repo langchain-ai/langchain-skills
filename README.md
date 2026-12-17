@@ -153,10 +153,9 @@ CLI help to verify implementation details.
 Earlier versions of this repository shipped many smaller skills, such as
 `langchain-fundamentals` and `langgraph-persistence`, and
 [`langsmith-skills`](https://github.com/langchain-ai/langsmith-skills) shipped
-the LangSmith ones. The plugin's skills replace all of them. Both `managed-deep-agents`
-and `langchain-managed-deep-agents` now point to `langchain-managed-agents`.
-Remove the old skills before installing the plugin, so the agent doesn't see two
-overlapping sets of guidance.
+the LangSmith ones. The plugin's skills replace all of them; `managed-deep-agents`
+is now `langchain-managed-deep-agents`. Remove the old skills before installing
+the plugin, so the agent doesn't see two overlapping sets of guidance.
 
 Old names in this repository still install with
 `npx skills add langchain-ai/langchain-skills --skill <old-name>`, so existing
@@ -182,7 +181,7 @@ the plugin skip these redirects.
      langsmith-custom-apps langsmith-dataset langsmith-evaluator \
      langsmith-experiment-diagnosis langsmith-graph-evaluator \
      langsmith-online-eval-engineering langsmith-trace managed-deep-agents \
-     langchain-managed-deep-agents swarm --global --yes
+     swarm --global --yes
    ```
 
 2. **Installed with `install.sh` or by copying:** delete the folders with the
