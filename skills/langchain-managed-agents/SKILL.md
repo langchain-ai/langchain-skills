@@ -1,5 +1,5 @@
 ---
-name: langchain-managed-deep-agents
+name: langchain-managed-agents
 description: "Use when building, configuring, testing, migrating to, or deploying a LangSmith Managed Agent (called Managed Deep Agents in earlier docs) with the mda CLI (Python or TypeScript), or working from a LangSmith Studio export."
 ---
 
@@ -65,16 +65,23 @@ before recommending an approach or writing project files (see
 
 ### Starting a new agent
 
-Before scaffolding, ask only for choices the user hasn't already made: what
-should the agent do, Python or TypeScript, and which model should it use? For
-an undecided model, look up the current Anthropic, OpenAI, and Google examples
-in the language-specific MDA quickstart and offer them as choices. Ask about
-other capabilities only when the goal calls for them.
+Before running setup commands or writing files, ask these questions together.
+Skip any the user has already answered:
 
-Check the official docs for requested capabilities and constraints before
-promising them. Summarize the agreed language, model, and capabilities, then
-follow the quickstart and only the guides those choices require. Omit files
-and features the user didn't ask for.
+1. Do you want to follow the quickstart example, or build your own Managed Agent?
+2. Do you want to use the default model on your plan or bring your own provider API key?
+
+For their own agent, also ask what it should do and whether to use Python or
+TypeScript, unless the request or repository already makes that clear. Ask
+about other capabilities only when the goal calls for them.
+
+Wait for these choices. A quickstart link alone doesn't select the example.
+Follow the current Managed Agents guides for the user's choices and check
+model and plan requirements there. Omit files and features the user didn't ask
+for. Never ask for an API key in chat.
+
+In an unrelated repository, create the new project in its own subdirectory
+and leave existing files alone.
 
 ### Working from a Studio export
 
@@ -88,27 +95,24 @@ changing the hosted agent or deploying.
 
 ### Modifying an existing project
 
-Inspect the existing directory, language, manifest, and installed `mda` and
+Resume an existing or partial project rather than scaffolding it again. Read
+`AGENTS.md` if present. Inspect the language, manifest, and installed `mda` and
 `managed-deepagents` versions first. Match the project's existing layout and
 installed SDK version, and load only the docs pages for the capabilities being
 added or changed.
 
 ### Verify and hand off
 
-- **Test locally first.** Follow the local-development guide to run the agent
-  on realistic input for the user's goal. Check the response and any expected
-  tool calls. Report what worked and what was blocked; don't claim readiness
-  from startup alone.
-- **Deploy only when explicitly requested.** Verify the hosted deployment is
-  ready and test it with a representative input. In the handoff, share the
-  CLI's **Chat in Studio** URL if it printed one; otherwise share the actual
-  deployment dashboard URL from the CLI or LangSmith. Never construct or guess
-  either URL. For a local-only run, say it's local and don't give a deployed
-  link.
-- **Offer optional next steps.** Point to the language-specific Managed Deep
-  Agents Slack guide without connecting Slack. If useful, link to the official
-  [Agent Server API quickstart](https://docs.langchain.com/langsmith/deployment-quickstart#5-test-the-api)
-  for calling the deployment from code.
+- **Test custom projects locally.** Follow the local-development guide. Check
+  the response and expected tool calls on realistic input, not just startup.
+- **Deploy only when explicitly requested.** Follow the deployment guide and
+  test the hosted agent with a representative input. Share the CLI's
+  **Chat in Studio** URL if available, otherwise the deployment dashboard URL
+  from the CLI or LangSmith. Never guess a URL or present a local run as a
+  deployment. If deployment fails, explain what blocked it and how to retry.
+- **Offer relevant guides.** Point to the language-specific Managed Agents
+  Slack guide or the [Agent Server API quickstart](https://docs.langchain.com/langsmith/deployment-quickstart#5-test-the-api)
+  as needed.
 - **Keep secrets out of code and commits.** Never fabricate, copy from other
   projects, print, or commit live API keys or tokens. Write only placeholder
   variable names or ask the user to supply secret values themselves, and keep

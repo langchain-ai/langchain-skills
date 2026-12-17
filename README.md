@@ -153,11 +153,14 @@ CLI help to verify implementation details.
 Earlier versions of this repository shipped many smaller skills, such as
 `langchain-fundamentals` and `langgraph-persistence`, and
 [`langsmith-skills`](https://github.com/langchain-ai/langsmith-skills) shipped
-the LangSmith ones. The plugin's skills replace all of them; `managed-deep-agents`
-is now `langchain-managed-deep-agents`. Remove the old skills before installing
-the plugin, so the agent doesn't see two overlapping sets of guidance.
+the LangSmith ones. The plugin's skills replace all of them. Remove old
+standalone copies before installing the plugin so the agent doesn't see
+overlapping guidance.
 
-Old names in this repository still install with
+`langchain-managed-deep-agents` is now `langchain-managed-agents`.
+
+Retired names, including `langchain-managed-deep-agents` and
+`managed-deep-agents`, still install with
 `npx skills add langchain-ai/langchain-skills --skill <old-name>`, so existing
 docs and scripts keep working. Each installs a short redirect from
 `skills/.legacy/` that points the agent to its replacement. `--skill '*'` and
@@ -172,7 +175,8 @@ the plugin skip these redirects.
      deep-agents-orchestration deepagents-python-quickstart \
      deepagents-typescript-quickstart ecosystem-primer eval-engineering \
      framework-selection langchain-agent-starter-kit langchain-agents \
-     langchain-dependencies langchain-fundamentals langchain-middleware \
+     langchain-dependencies langchain-fundamentals \
+     langchain-managed-deep-agents langchain-middleware \
      langchain-models langchain-output langchain-python-quickstart \
      langchain-rag langchain-typescript-quickstart langgraph-cli langgraph-code \
      langgraph-decision-models langgraph-execution langgraph-fundamentals \
