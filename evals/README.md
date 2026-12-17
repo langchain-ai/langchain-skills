@@ -238,14 +238,18 @@ Cleanup deletes the trial dataset, with its experiments and the rules bound to
 it, only when its name matches the run, it was created after `prepare`, and
 its ID matches the one in the saved live report.
 
-## Managed Agent setup smoke
+## Managed Agent onboarding (offline)
 
-Use `managed-agent-setup-smoke` with `--profile mda-baseline` for the public install
-experience on main. Run `check`, `prepare`, `run` and `report` above; no Linux CLI or
-replay is needed. This one-turn diagnostic accepts a pause for clarification.
-The scalar reward (`local.verifier_passed`) records transcript presence only. If
-a Python project exists, Harbor also records a separate `runtime_probe` reward
-using a local model fixture. Neither metric establishes onboarding success.
+The skills lint job checks the published skill and its forwarding links, including
+what to ask before setup, how to resume a project, and when deployment is allowed.
+Run just these checks from the repository root with Python 3.11 or later:
+
+```bash
+python -m unittest discover -s tests/skills_lint -p 'test_mda*.py' -v
+```
+
+These checks need no credentials, model calls, or Harbor setup. They verify the
+instructions, not whether a live coding agent follows them.
 
 ## Cleanup and retention
 
