@@ -69,21 +69,30 @@ Before starting a new project, ask these questions together if the user hasn't
 already answered them:
 
 1. Do you want to follow the quickstart or build your own Managed Agent?
-2. Do you want to use the default model or bring your own?
+2. Do you want to use the default model on your plan or bring your own provider API key?
 
 Wait until both choices are clear before running setup commands or writing
 project files. A quickstart link is a documentation reference, not a choice to
 follow the quickstart. Don't ask again about a choice the user already made.
 
-If the user chooses the quickstart, follow the guide they chose. If they want
-to build their own Managed Agent, ask what it should do and whether they
-prefer Python or TypeScript, if not already specified. Use the quickstart as
-a reference, not as a template for a custom project.
+Check the model and plan requirements in the current docs. Don't assume the
+workspace has Gateway Credits or permission to deploy. If credits aren't
+available, explain the options: switch to an eligible plan or use a provider
+key, such as OpenAI or Anthropic. For a user-supplied key, confirm the provider
+and model ID. Have the user set the key privately, never in chat.
 
-If the user chooses the default model, verify the default for the chosen path
-in the relevant docs and CLI version. If they bring their own, confirm the
-provider and model ID before scaffolding. Check the docs for any requested
-capabilities and constraints, then scaffold only what the user agreed to.
+- **Quickstart:** Follow the Managed Agents quickstart to set up the Persistent
+  Agent. Include its instructions, scheduling tools, and Tool Gateway me kit.
+  A project named `persistent-agent` alone doesn't provide those capabilities.
+  With the Gateway default, skip provider keys and `.env` setup. Skip local
+  testing unless the user asks. Once configured, ask whether to deploy to
+  Slack. If they decline, stop and explain how to resume later.
+- **Build your own:** Ask what the agent should do and whether the user prefers
+  Python or TypeScript, unless already specified. Use `mda init` to scaffold
+  only the agreed capabilities, then test locally. Don't assume Slack is needed.
+
+In an unrelated repository, create the new project in its own subdirectory
+and leave existing files alone.
 
 ### Working from a Studio export
 
@@ -97,25 +106,29 @@ changing the hosted agent or deploying.
 
 ### Modifying an existing project
 
-Inspect the existing directory, language, manifest, and installed `mda` and
+Resume an existing or partial project rather than scaffolding it again. Read
+`AGENTS.md` if present. Inspect the language, manifest, and installed `mda` and
 `managed-deepagents` versions first. Match the project's existing layout and
 installed SDK version, and load only the docs pages for the capabilities being
 added or changed.
 
 ### Verify and hand off
 
-- **Test locally first.** Follow the local-development guide to run the agent
-  on realistic input for the user's goal. Check the response and any expected
+- **Test custom projects locally.** Follow the local-development guide to run
+  the agent on realistic input for the user's goal. Check the response and any expected
   tool calls. Report what worked and what was blocked; don't claim readiness
   from startup alone.
-- **Deploy only when explicitly requested.** Verify the hosted deployment is
+- **Deploy only when explicitly requested.** Let the user sign in through the
+  browser during deployment and approve Slack if requested. If deployment
+  fails, explain what blocked it and how to retry. Verify the hosted deployment is
   ready and test it with a representative input. In the handoff, share the
   CLI's **Chat in Studio** URL if it printed one; otherwise share the actual
   deployment dashboard URL from the CLI or LangSmith. Never construct or guess
   either URL. For a local-only run, say it's local and don't give a deployed
-  link.
-- **Offer optional next steps.** Point to the language-specific Managed Deep
-  Agents Slack guide without connecting Slack. If useful, link to the official
+  link. After Slack setup, suggest a first DM: "What can you do for me?"
+  Suggest a weekday brief as a follow-up once the user connects their apps.
+- **Offer optional next steps.** If Slack isn't connected, point to the
+  language-specific Managed Agents Slack guide. If useful, link to the official
   [Agent Server API quickstart](https://docs.langchain.com/langsmith/deployment-quickstart#5-test-the-api)
   for calling the deployment from code.
 - **Keep secrets out of code and commits.** Never fabricate, copy from other
