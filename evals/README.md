@@ -249,7 +249,29 @@ python -m unittest discover -s tests/skills_lint -p 'test_mda*.py' -v
 ```
 
 These checks need no credentials, model calls, or Harbor setup. They verify the
-instructions, not whether a live coding agent follows them.
+instructions and exercise the grader on synthetic recordings and local project
+fixtures. They don't measure whether a live coding agent follows the skill.
+
+To score a **sanitized** recording locally, supply Claude Code stream-json
+(one `system/init` through `result` per invocation) and a small project snapshot:
+
+```bash
+python evals/mda_checks.py --transcript turns.jsonl --workspace after --model default
+```
+
+- The grader looks for both choices together before setup. Use `--supplied path`
+  or `--supplied model` for choices made up front; repeat for both. `--model`
+  checks a literal `langsmith:` model for `default` or an exact `provider:model`
+  ID, with `AGENT_MODEL` in `.env` taking precedence.
+- Use `--before originals` for files that must remain unchanged. Add `--resume`
+  for existing projects instead of new-agent questions.
+- Deployment is disallowed unless `--deploy-from N` specifies the first invocation
+  with explicit permission (counting from 1). Add `--deployment-failed` to check
+  for recovery guidance. The grader doesn't infer consent from the conversation.
+
+Replay prints boolean checks and exits 0 for a pass, 1 for a failed check, or 2
+for invalid input. It matches common phrasing and command patterns, not arbitrary
+shell syntax, and never executes recorded commands. Don't commit recordings or keys.
 
 ## Cleanup and retention
 
