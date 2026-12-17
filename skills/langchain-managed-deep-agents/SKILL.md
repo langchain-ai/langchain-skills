@@ -65,29 +65,15 @@ before recommending an approach or writing project files (see
 
 ### Starting a new agent
 
-Before starting a new project, ask these questions together if the user hasn't
-already answered them:
+Before running setup commands or writing files, ask these questions together.
+Skip any the user has already answered:
 
-1. Do you want to follow the quickstart or build your own Managed Agent?
+1. Do you want to follow the quickstart example, or build your own Managed Agent?
 2. Do you want to use the default model on your plan or bring your own provider API key?
 
-Wait until both choices are clear before running setup commands or writing
-project files. A quickstart link is a documentation reference, not a choice to
-follow the quickstart. Don't ask again about a choice the user already made.
-
-Check the model and plan requirements in the current docs. Don't assume the
-workspace has Gateway Credits or permission to deploy. If credits aren't
-available, explain the options: switch to an eligible plan or use a provider
-key, such as OpenAI or Anthropic. For a user-supplied key, confirm the provider
-and model ID. Have the user set the key privately, never in chat.
-
-- **Quickstart:** Read the current Managed Agents quickstart for the user's
-  language and implement the full example with their chosen model. Skip
-  optional local testing unless requested. Ask in chat whether to deploy to
-  Slack. If they decline, stop and explain how to resume later.
-- **Build your own:** Ask about the goal and language (Python or TypeScript)
-  if unclear. Use `mda init` to scaffold only the requested capabilities.
-  Don't assume the user needs Slack.
+Wait for both choices. A quickstart link alone doesn't select the example.
+Follow the current Managed Agents guides for the user's choices and check
+model and plan requirements there. Never ask for an API key in chat.
 
 In an unrelated repository, create the new project in its own subdirectory
 and leave existing files alone.
@@ -112,22 +98,16 @@ added or changed.
 
 ### Verify and hand off
 
-- **Test custom projects locally.** Follow the local-development guide to run
-  the agent on realistic input for the user's goal. Check the response and any expected
-  tool calls. Report what worked and what was blocked; don't claim readiness
-  from startup alone.
-- **Deploy only when explicitly requested.** Let the user sign in through the
-  browser during deployment and approve Slack if requested. If deployment
-  fails, explain what blocked it and how to retry. Verify the hosted deployment is
-  ready and test it with a representative input. In the handoff, share the
-  CLI's **Chat in Studio** URL if it printed one; otherwise share the actual
-  deployment dashboard URL from the CLI or LangSmith. Never construct or guess
-  either URL. For a local-only run, say it's local and don't give a deployed
-  link. After Slack setup, suggest a first DM: "What can you do for me?"
-- **Offer optional next steps.** If Slack isn't connected, point to the
-  language-specific Managed Agents Slack guide. If useful, link to the official
-  [Agent Server API quickstart](https://docs.langchain.com/langsmith/deployment-quickstart#5-test-the-api)
-  for calling the deployment from code.
+- **Test custom projects locally.** Follow the local-development guide. Check
+  the response and expected tool calls on realistic input, not just startup.
+- **Deploy only when explicitly requested.** Follow the deployment guide and
+  test the hosted agent with a representative input. Share the CLI's
+  **Chat in Studio** URL if available, otherwise the deployment dashboard URL
+  from the CLI or LangSmith. Never guess a URL or present a local run as a
+  deployment. If deployment fails, explain what blocked it and how to retry.
+- **Offer relevant guides.** Point to the language-specific Managed Agents
+  Slack guide or the [Agent Server API quickstart](https://docs.langchain.com/langsmith/deployment-quickstart#5-test-the-api)
+  as needed.
 - **Keep secrets out of code and commits.** Never fabricate, copy from other
   projects, print, or commit live API keys or tokens. Write only placeholder
   variable names or ask the user to supply secret values themselves, and keep
