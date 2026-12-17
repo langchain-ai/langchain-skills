@@ -46,6 +46,8 @@ def _summarize_report(report: dict) -> dict:
     else:
         names = [name for name, result in validators.items() if isinstance(result, dict) and "passed" in result]
     checks = {name: bool((validators.get(name) or {}).get("passed")) for name in names}
+    if type(local.get("verifier_passed")) is bool:
+        checks["harbor_verifier"] = local["verifier_passed"]
     traces = live.get("traces") or []
     feedback = live.get("feedback_by_case") or []
     source_sha = report.get("source_sha")

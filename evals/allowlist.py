@@ -8,7 +8,7 @@ from typing import override
 from harbor.environments.capabilities import EnvironmentCapabilities
 from harbor.environments.langsmith import LangSmithEnvironment
 from harbor.models.task.config import NetworkMode, NetworkPolicy
-from langsmith._openapi_client import Langsmith
+from langsmith import Langsmith
 
 
 class AllowlistedLangSmithEnvironment(LangSmithEnvironment):
