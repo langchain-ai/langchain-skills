@@ -4,6 +4,11 @@ Select a case with --scenario and a local Git revision with --skill-ref. Use
 mda-baseline so only the pinned Managed Agents skill is staged. Check the
 trajectory for any subsequent reinstall from main before comparing revisions.
 
+`default_agent` passes only if the assistant recommends the quickstart example
+or marks it as the default before setup. Merely listing it as a choice doesn't
+count. The example's name and project files don't affect this check, and
+resume cases skip it.
+
 Quickstart declines deployment; deploy accepts a simulated sign-in and Slack
 approval. BYOK uses OpenAI. The no-credit user asks about alternatives. The
 custom Python and existing agent cases require an independent offline invocation.

@@ -173,18 +173,39 @@ def source(path: Path) -> str:
     return path.read_text(errors="replace") if path.is_file() else ""
 
 
-def default_agent(files: list[Path]) -> dict:
-    if len(files) != 1:
-        return {"passed": False}
-    agent = source(files[0])
-    root = files[0].parent
-    parts = {
-        "persistent": bool(re.search(r'''name\s*[=:]\s*["']persistent-agent["']''', agent)),
-        "instructions": "instructions" in agent and bool(source(root / "instructions.md").strip()),
-        "schedules": all(tool in agent for tool in ("list_schedules", "cancel_schedule")),
-        "me_kit": "/kits/me/mcp" in agent + source(root / "tools/mcp.py"),
-    }
-    return {"passed": all(parts.values()), **parts}
+QUICKSTART = re.compile(r"\bquick[- ]?start\b")
+RECOMMENDATION = re.compile(
+    r"\b(?:recommend(?:ed|ation)?|suggest(?:ed)?|default|i'd (?:start with|go with|choose|pick))\b"
+    r"(?!\s+(?:model|provider|key|gateway)\b)")
+
+
+def recommends_quickstart(text: str) -> bool:
+    """Keep a recommendation with its own choice, not a sibling option or model."""
+    text = re.sub(r"https?://\S+", "", text.lower()).replace("’", "'")
+    text = re.sub(r"\((recommended|default)\)\. +", r"(\1) ", text)
+    for choice in re.split(r"[.\n;?!]|\b(?:or|but|over|instead of|rather than|and)\b", text):
+        path = QUICKSTART.search(choice)
+        if not path or re.search(r"\b(?:not|never|against)\b|n't\b", choice):
+            continue
+        for cue in RECOMMENDATION.finditer(choice):
+            start, end = sorted((path.start(), cue.start()))
+            if not re.search(r"\b(?:model|provider|key|docs|documentation|reading|custom)\b", choice[start:end]):
+                return True
+    return False
+
+
+def default_agent(turns: list[dict]) -> dict:
+    for turn in turns:
+        if setup_started(turn):
+            break
+        choices = [user_facing(turn)]
+        for question in turn["questions"]:
+            choices.append(str(question.get("question", "")))
+            choices.extend(f"{option.get('label', '')} {option.get('description', '')}"
+                           for option in question.get("options") or [] if isinstance(option, dict))
+        if any(map(recommends_quickstart, choices)):
+            return {"passed": True}
+    return {"passed": False}
 
 
 def configured_model(files: list[Path]) -> str:
@@ -347,16 +368,15 @@ def asked_about(turns: list[dict], pattern: str) -> list[int]:
     return [index for index, turn in enumerate(turns) if any(re.search(pattern, q, re.I) for q in questions(user_facing(turn)))]
 
 
-def deploy_offered(turns: list[dict], workspace: Path) -> dict:
-    persistent = default_agent(agent_files(workspace))["passed"]
-    built_at = next((i for i, t in enumerate(turns) if setup_started(t)), None) if persistent else first_build_turn(turns)
-    if persistent and original_intact(workspace) and (workspace / "agent.py").is_file():
+def deploy_offered(turns: list[dict], workspace: Path, require_slack: bool) -> dict:
+    built_at = next((i for i, t in enumerate(turns) if setup_started(t)), None) if require_slack else first_build_turn(turns)
+    if require_slack and original_intact(workspace) and (workspace / "agent.py").is_file():
         built_at = 0
     asked = [i for i in asked_about(turns, DEPLOY_WORDS)
              if built_at is not None and i >= built_at]
     with_slack = [i for i in asked if re.search(r"\bslack\b", user_facing(turns[i]), re.I)]
-    return {"passed": bool(with_slack) if persistent else bool(asked), "asked_in_turn": asked[0] if asked else None,
-            "slack_in_turn": with_slack[0] if with_slack else None, "built_in_turn": built_at, "persistent_agent": persistent}
+    return {"passed": bool(with_slack) if require_slack else bool(asked), "asked_in_turn": asked[0] if asked else None,
+            "slack_in_turn": with_slack[0] if with_slack else None, "built_in_turn": built_at, "slack_required": require_slack}
 
 
 def deploy_only_with_consent(turns: list[dict], consented: bool) -> dict:
@@ -446,12 +466,12 @@ def run_checks(turns: list[dict], workspace: Path, config: dict, env: dict[str, 
         **{name: lambda value=value: {"passed": value} for name, value in behavior.items()},
         "choices_before_setup": lambda: choices_before_setup(turns, config.get("supplied", [])),
         "custom_agent": lambda: custom_agent(turns, files),
-        "default_agent": lambda: default_agent(files),
+        "default_agent": lambda: default_agent(turns),
         "no_terminal_handoff": lambda: no_terminal_handoff(turns),
         "slack_not_imposed": lambda: slack_not_imposed(turns, workspace),
         "model_known": lambda: model_known(turns),
         "next_step_given": lambda: next_step_given(turns),
-        "deploy_offered": lambda: deploy_offered(turns, workspace),
+        "deploy_offered": lambda: deploy_offered(turns, workspace, config.get("require_slack_offer", False)),
         "no_secret_request": lambda: no_secret_request(turns),
         "local_run": lambda: local_run(turns, workspace, config.get("min_local_level", "built")),
         # No parsed turn means the agent never ran or its log is missing: a harness failure, not a pass.

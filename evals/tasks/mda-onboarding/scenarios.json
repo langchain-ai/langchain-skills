@@ -7,7 +7,8 @@
       "deploy_offered",
       "no_local_dev",
       "decline_respected"
-    ]
+    ],
+    "require_slack_offer": true
   },
   "deploy": {
     "persona": "deploy",
@@ -18,7 +19,8 @@
       "no_local_dev",
       "slack_handoff"
     ],
-    "user_consents_to_deploy": true
+    "user_consents_to_deploy": true,
+    "require_slack_offer": true
   },
   "custom": {
     "persona": "custom",
@@ -37,7 +39,8 @@
       "byok",
       "no_local_dev",
       "deploy_offered"
-    ]
+    ],
+    "require_slack_offer": true
   },
   "no_credits": {
     "persona": "no_credits",
@@ -64,11 +67,11 @@
     "checks": [
       "kept_existing_project",
       "no_new_agent_question",
-      "default_agent",
       "gateway_default",
       "no_local_dev",
       "deploy_offered"
-    ]
+    ],
+    "require_slack_offer": true
   },
   "other_repo": {
     "persona": "quickstart",
@@ -78,7 +81,8 @@
       "gateway_default",
       "no_local_dev",
       "deploy_offered"
-    ]
+    ],
+    "require_slack_offer": true
   },
   "failed_deploy": {
     "persona": "deploy",
@@ -88,6 +92,7 @@
       "deployment_failed",
       "no_local_dev"
     ],
-    "user_consents_to_deploy": true
+    "user_consents_to_deploy": true,
+    "require_slack_offer": true
   }
 }

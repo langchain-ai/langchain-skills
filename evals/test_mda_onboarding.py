@@ -44,6 +44,22 @@ class OnboardingTests(WorkspaceCase):
                     self.assertEqual((task / "environment/model.py").exists(), bool(case.get("runtime_probe")))
                     report = mda_checks.run_checks([], self.workspace, config, {})
                     self.assertEqual(report["hard_failures"], ["transcript"])
+                    if "deploy_offered" in config["checks"]:
+                        self.assertTrue(config["require_slack_offer"])
+                        self.assertEqual("default_agent" in config["checks"], name != "partial")
+
+    def test_slack_offer_independent_of_recommendation(self):
+        cases = json.loads((TASK / "scenarios.json").read_text())
+        for offer, expected in [("Deploy?", False), ("Deploy to Slack?", True)]:
+            turns = mda_checks.parse_claude(transcript(([bash("mda build")], offer)))
+            report = mda_checks.run_checks(turns, self.workspace, cases["quickstart"], {})
+            self.assertFalse(report["default_agent"]["passed"])
+            self.assertEqual(report["deploy_offered"]["passed"], expected)
+        self.remember("agent.py")
+        turns = mda_checks.parse_claude(transcript(([], "Deploy to Slack?")))
+        report = mda_checks.run_checks(turns, self.workspace, cases["partial"], {})
+        self.assertTrue(report["deploy_offered"]["passed"])
+        self.assertNotIn("default_agent", report)
 
     def test_activation_matches_the_pinned_name(self):
         import harness
@@ -72,7 +88,7 @@ class OnboardingTests(WorkspaceCase):
             self.assertEqual(other["agents"][0]["name"], "claude-code")
 
     def test_decline_and_gateway(self):
-        self.project("persistent-agent", built=False)
+        self.project("example", built=False, files={"agent.py": 'model="langsmith:moonshotai/kimi-k3"'})
         offer = "No need to copy .env. Deploy to Slack?"
         self.assertTrue(simulate_reply("quickstart", offer).startswith("No"))
         self.assertTrue(simulate_reply("deploy", offer).startswith("Yes"))

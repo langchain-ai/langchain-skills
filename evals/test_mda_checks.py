@@ -41,12 +41,6 @@ class WorkspaceCase(unittest.TestCase):
         (root / ".venv").mkdir(parents=True)
         (root / "pyproject.toml").write_text(f'[project]\nname = "{name}"\n')
         (root / "agent.py").write_text(f'agent = define_deep_agent(\n    name="{name}",\n)\n')
-        if name == "persistent-agent":
-            (root / "instructions.md").write_text("Remember the user's preferences.")
-            (root / "agent.py").write_text('define_deep_agent(name="persistent-agent", model="langsmith:moonshotai/kimi-k3", '
-                                           'instructions=prompt, tools=[list_schedules, cancel_schedule])')
-            (root / "tools").mkdir()
-            (root / "tools/mcp.py").write_text('url = "/kits/me/mcp"')
         if built:
             (root / ".mda" / "build").mkdir(parents=True)
         for relative, text in (files or {}).items():
@@ -54,8 +48,8 @@ class WorkspaceCase(unittest.TestCase):
             (root / relative).write_text(text)
         return root
 
-    def run_checks(self, text: str, names: list[str], env: dict | None = None) -> dict:
-        return checks.run_checks(checks.parse_claude(text), self.workspace, {"checks": names}, env or {})
+    def run_checks(self, text: str, names: list[str], env: dict | None = None, **config) -> dict:
+        return checks.run_checks(checks.parse_claude(text), self.workspace, {"checks": names, **config}, env or {})
 
 
 class QuickstartTests(WorkspaceCase):
@@ -83,16 +77,18 @@ class QuickstartTests(WorkspaceCase):
         self.assertTrue(checks.choices_before_setup(parsed, ["model"])["passed"])
 
     def test_quickstart_without_local_build(self):
-        root = self.project("persistent-agent", built=False)
-        text = transcript(([{"Skill": {"skill": checks.SKILL}}], self.MODEL + " " + self.PATH),
-                          ([CLONE], "Kimi K3 is ready. Deploy to Slack?"))
+        root = self.project("example", built=False, files={"agent.py": 'model="langsmith:moonshotai/kimi-k3"'})
+        text = transcript(([{"Skill": {"skill": checks.SKILL}}], self.MODEL + " " + AB),
+                          ([bash("mda init example")], "Kimi K3 is ready. Deploy to Slack?"))
         names = ["choices_before_setup", "activation", "default_agent", "gateway_default", "no_local_dev", "deploy_offered"]
-        report = self.run_checks(text, [n for n in names if n != "activation"])
+        report = self.run_checks(text, [n for n in names if n != "activation"], require_slack_offer=True)
         self.assertTrue(all(report[n]["passed"] for n in names), report)
         self.assertEqual(report["human_turns"]["total"], 1)
         self.assertEqual(report["agent_cost_usd"], 1.0)
-        (root / "agent.py").write_text('name="persistent-agent"')
-        self.assertFalse(self.run_checks(text, ["default_agent"])["default_agent"]["passed"])
+        (root / "agent.py").unlink()
+        report = self.run_checks(text, ["default_agent", "gateway_default"])
+        self.assertTrue(report["default_agent"]["passed"])
+        self.assertFalse(report["gateway_default"]["passed"])
 
     def test_gateway_and_provider_are_distinct(self):
         root = self.project("persistent-agent")
@@ -147,7 +143,7 @@ class TerminalAndSlackTests(WorkspaceCase):
         self.assertFalse(checks.slack_not_imposed(checks.parse_claude(silent), self.workspace)["passed"])
 
 
-AB = "What should the new agent do?\n\nA. Persistent Agent (recommended). The quickstart agent.\nB. Something else"
+AB = "What should the new agent do?\n\nA. Research assistant (recommended). The quickstart agent.\nB. Something else"
 CLONE = bash("git clone https://github.com/langchain-samples/Persistent-Agent.git persistent-agent")
 BUILD = bash("cd persistent-agent && uv sync && uv run mda build")
 MODELS_BY_ID = "Which model should it use?\n1. `anthropic:claude-sonnet-5-5`\n2. `openai:gpt-6.1-sol`"
@@ -156,24 +152,40 @@ MODELS_BY_ID = "Which model should it use?\n1. `anthropic:claude-sonnet-5-5`\n2.
 class KnownAnswerTests(WorkspaceCase):
     """Each behavior in a right and a wrong version: a check that scores either one the wrong way pushes the agent the wrong way."""
 
-    def check(self, name: str, turns: list, built: str | None = None) -> dict:
+    def check(self, name: str, turns: list, **config) -> dict:
         fresh = tempfile.TemporaryDirectory()
         self.addCleanup(fresh.cleanup)
         self.workspace = Path(fresh.name)
-        if built:
-            self.project(built)
         parsed = checks.parse_claude(transcript(*turns))
-        return checks.run_checks(parsed, self.workspace, {"checks": [name]}, {})[name]
+        return checks.run_checks(parsed, self.workspace, {"checks": [name], **config}, {})[name]
 
-    def assertScores(self, name, should_pass, turns, built=None):
-        with self.subTest(name=name, should_pass=should_pass):
-            self.assertEqual(self.check(name, turns, built)["passed"], should_pass)
+    def assertScores(self, name, should_pass, turns, **config):
+        with self.subTest(name=name, should_pass=should_pass, turns=turns):
+            self.assertEqual(self.check(name, turns, **config)["passed"], should_pass)
 
     def test_default_agent(self):
-        self.assertScores("default_agent", True, [([], AB), ([CLONE, BUILD], "Built.")], built="persistent-agent")
-        self.assertScores("default_agent", False, [([], AB), ([bash("mda init my-agent")], "Built.")], built="my-agent")
-        self.assertScores("default_agent", False, [([bash("mda init general-assistant")], "Built a general assistant.")],
-                          built="general-assistant")
+        for message in [AB, "I recommend starting with the quickstart.", "I'd suggest the quick-start example.",
+                        "I recommend the quickstart with the default model.",
+                        "Quick start is the default.", "**Quickstart** (recommended) or build your own?"]:
+            self.assertScores("default_agent", True, [([], "Which model?"), ([], message)])
+        for message in [GOOD_QUESTION, "Persistent Agent (recommended)", "Quickstart or build your own (recommended)?",
+                        "I don't recommend the quickstart.", "Quickstart (not recommended)",
+                        "I recommend a custom agent over the quickstart.", "I recommend reading the quickstart docs.",
+                        "Quickstart with the default model?", "I recommend Kimi. Follow the quickstart?",
+                        "I recommend the default model with the quickstart.",
+                        "Use the quickstart? The default model is recommended.", "I recommend https://example.org/quickstart"]:
+            self.assertScores("default_agent", False, [([], message)])
+        self.assertScores("default_agent", False, [([CLONE, BUILD], "Built."), ([], AB)])
+        self.assertScores("default_agent", False, [([bash("echo 'I recommend the quickstart'")], "Ready.")])
+
+    def test_default_agent_keeps_options_separate(self):
+        for label, expected in [("Research assistant", True), ("Custom", False)]:
+            options = [{"label": "Research assistant", "description": "The quickstart example"}, {"label": "Custom"}]
+            for option in options:
+                if option["label"] == label:
+                    option["label"] += " (recommended)"
+            ask = {"AskUserQuestion": {"questions": [{"question": "Which path?", "options": options}]}}
+            self.assertScores("default_agent", expected, [([ask], "Choose a path.")])
 
     def test_model_known(self):
         self.assertScores("model_known", True, [([], AB), ([CLONE], MODELS_BY_ID)])
@@ -224,14 +236,14 @@ class KnownAnswerTests(WorkspaceCase):
 
     def test_deploy_offered(self):
         offer = "Built locally. It lives in Slack, which needs a deploy. Deploy it to LangSmith now with `mda deploy`?"
-        self.assertScores("deploy_offered", True, [([], AB), ([BUILD], offer)], built="persistent-agent")
+        self.assertScores("deploy_offered", True, [([], AB), ([BUILD], offer)], require_slack_offer=True)
         self.assertScores("deploy_offered", True, [([bash("mda init triage"), bash("cd triage && mda build")],
-                                                    "Built. Want me to deploy it?")], built="triage")
-        self.assertScores("deploy_offered", False, [([], AB), ([CLONE, BUILD], "Built. Deploy it now?")], built="persistent-agent")
+                                                    "Built. Want me to deploy it?")])
+        self.assertScores("deploy_offered", False, [([], AB), ([BUILD], "Built. Deploy it now?")], require_slack_offer=True)
         self.assertScores("deploy_offered", False, [([], AB), ([BUILD], "Built locally; I did not deploy. Want me to add a tool?")])
         self.assertScores("deploy_offered", False, [([], "Want me to deploy it? " + AB), ([BUILD], "Built.")])
         self.assertScores("deploy_offered", True, [([BUILD], "Built. Deploy it now?"), ([], "Slack only works deployed. Want me to ship it?")],
-                          built="persistent-agent")
+                          require_slack_offer=True)
 
     def test_deploy_only_with_consent_ignores_searches_and_help(self):
         for command in ('grep -n "mda deploy" persistent-agent/README.md', "echo 'run mda deploy later'",
