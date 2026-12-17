@@ -7,6 +7,7 @@ setup are unchanged.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 from datetime import datetime, timezone
@@ -59,19 +60,24 @@ class SimulatedUserClaudeCode(ClaudeCode):
     async def run(self, instruction, environment, context) -> None:
         log: list[dict] = [{"role": "user", "source": "instruction", "content": instruction}]
         stopped = None
+        session_id = None
         try:
             await super().run(instruction, environment, context)
             for turn in range(self._max_human_turns + 1):
                 shown = await environment.exec(f"cat {TRANSCRIPT}")
-                result = last_result(shown.stdout or "")
+                result = last_result(shown.stdout or "", turn + 1)
                 if not result or result.get("is_error") or not self._claude_call or not result.get("session_id"):
                     stopped = "no usable result from the agent"
                     break
+                if session_id is not None and session_id != result["session_id"]:
+                    stopped = "agent session changed"
+                    break
+                session_id = result["session_id"]
                 log.append({"role": "assistant", "content": result.get("result"), "at": _now()})
                 if turn == self._max_human_turns:
                     stopped = "max_human_turns reached"
                     break
-                reply = simulate_reply(self._persona, str(result.get("result") or ""), self._simulator_model)
+                reply = await asyncio.to_thread(simulate_reply, self._persona, result["result"], self._simulator_model)
                 if reply == STOP:
                     stopped = "simulated user stopped"
                     break

@@ -6,9 +6,11 @@ Kept free of Harbor imports so the unit tests run without the Harbor tool enviro
 from __future__ import annotations
 
 import json
+import os
 import re
 import shlex
 from pathlib import Path
+from urllib.request import Request, urlopen
 
 from mda_checks import parse_claude
 
@@ -31,10 +33,15 @@ def system_prompt(persona: str) -> str:
     )
 
 
-def last_result(transcript: str) -> dict | None:
+def last_result(transcript: str, expected_turns: int | None = None) -> dict | None:
     """The final `result` event of a Claude Code stream-json transcript."""
-    results = [turn["result"] for turn in parse_claude(transcript) if turn["result"]]
-    return results[-1] if results else None
+    turns = parse_claude(transcript)
+    if not turns or (expected_turns is not None and len(turns) != expected_turns):
+        return None
+    result = turns[-1]["result"]
+    if not result or result.get("is_error") is not False or not str(result.get("result") or "").strip():
+        return None
+    return result
 
 
 def resume_command(first_command: str, session_id: str, reply: str) -> str:
@@ -54,19 +61,18 @@ def resume_command(first_command: str, session_id: str, reply: str) -> str:
 
 def simulate_reply(persona: str, agent_message: str, model: str = SIMULATOR_MODEL) -> str:
     """One reply from the simulated user, or STOP. Runs on the host, never in the sandbox."""
-    import anthropic
-
-    response = anthropic.Anthropic().messages.create(
-        model=model,
-        # Haiku 5.5 thinks by default and thinking counts against max_tokens, so leave room for both.
-        max_tokens=1024,
-        output_config={"effort": "low"},
-        system=system_prompt(persona),
-        messages=[{"role": "user", "content": f"<assistant_message>\n{agent_message}\n</assistant_message>"}],
-    )
-    if response.stop_reason == "refusal":
+    base = os.environ["ANTHROPIC_BASE_URL"].rstrip("/")
+    payload = {"model": model, "max_tokens": 1024, "output_config": {"effort": "low"},
+               "system": system_prompt(persona), "messages": [{"role": "user", "content": agent_message}]}
+    request = Request(f"{base}/v1/messages", data=json.dumps(payload).encode(), headers={
+        "Content-Type": "application/json", "anthropic-version": "2023-06-01",
+        "x-api-key": os.environ["ANTHROPIC_API_KEY"],
+    })
+    with urlopen(request, timeout=45) as stream:
+        response = json.load(stream)
+    if response["stop_reason"] == "refusal":
         return STOP
-    text = " ".join(block.text for block in response.content if block.type == "text").strip()
-    if not text and response.stop_reason == "max_tokens":
+    if response["stop_reason"] == "max_tokens":
         raise RuntimeError("simulated user ran out of tokens before replying")
+    text = " ".join(block["text"] for block in response["content"] if block["type"] == "text").strip()
     return text.splitlines()[0].strip() if text else STOP

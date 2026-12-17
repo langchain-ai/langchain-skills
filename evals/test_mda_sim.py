@@ -3,6 +3,8 @@
 import json
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
 from pathlib import Path
 
 from mda_sim import last_result, resume_command, system_prompt
@@ -34,14 +36,45 @@ class SimulatorTests(unittest.TestCase):
     def test_last_result_and_persona_prompt(self):
         self.assertEqual(last_result(transcript(([], "one"), ([], "two")))["result"], "two")
         self.assertIsNone(last_result("not json"))
+        good = transcript(([], "first"))
+        self.assertIsNone(last_result(good, 2))
+        self.assertIsNone(last_result(good + '\n{"type":"system","subtype":"init"}'))
+        self.assertIsNone(last_result(good.replace('"is_error": false', '"is_error": true')))
         prompt = system_prompt("quickstart")
         self.assertIn("at most 25 words", prompt)
         self.assertIn("Never invent a goal", prompt)
-        self.assertIn("sign in to anything in a browser", prompt)
+        self.assertIn("Decline browser sign-in", prompt)
         self.assertNotIn("Persistent Agent", prompt)
         with self.assertRaises(ValueError):
             system_prompt("rules")
 
+
+
+@unittest.skipIf(harness is None, "needs the Harbor tool environment")
+class AdapterTests(unittest.IsolatedAsyncioTestCase):
+    async def test_resume_then_stop(self):
+        from mda_sim_agent import ClaudeCode, SimulatedUserClaudeCode, hide_credentials
+
+        command, env = hide_credentials(SimulatorTests.FIRST, {"EXTRA_KEY": "placeholder"})
+        self.assertNotIn("placeholder", command)
+        self.assertIn("EXTRA_KEY", command)
+        with tempfile.TemporaryDirectory() as tmp:
+            agent = SimpleNamespace(_max_human_turns=3, _persona="quickstart", _simulator_model="test",
+                                    logs_dir=Path(tmp), _claude_call=(command, env))
+            turns = [([], "Choose?"), ([], "Done.")]
+            sandbox = SimpleNamespace(exec=AsyncMock(side_effect=[SimpleNamespace(stdout=transcript(*turns[:i]))
+                                                                  for i in (1, 2)]))
+            with patch.object(ClaudeCode, "run", new_callable=AsyncMock), \
+                 patch.object(ClaudeCode, "exec_as_agent", new_callable=AsyncMock) as resume, \
+                 patch("mda_sim_agent.simulate_reply", side_effect=["Default", "<stop>"]):
+                instance = object.__new__(SimulatedUserClaudeCode)
+                instance.__dict__.update(vars(agent))
+                await instance.run("Setup", sandbox, None)
+                resume.assert_awaited_once()
+                self.assertIn("--resume " + SESSION, resume.await_args.args[1])
+            log = json.loads((Path(tmp) / "interaction.json").read_text())
+            self.assertEqual(log["stopped"], "simulated user stopped")
+            self.assertEqual(len(log["turns"]), 4)
 
 
 @unittest.skipIf(harness is None, "needs the Harbor tool environment")
