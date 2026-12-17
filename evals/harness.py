@@ -744,6 +744,13 @@ def report(args: argparse.Namespace) -> None:
     print(json.dumps(summary, indent=2, sort_keys=True))
 
 
+def compare(args: argparse.Namespace) -> None:
+    from ci_runner import compare_onboarding
+
+    reports = [json.loads(manifest_path(run_id).with_name("report.json").read_text()) for run_id in args.run_ids]
+    print(json.dumps(compare_onboarding(reports), indent=2, sort_keys=True))
+
+
 def cleanup(args: argparse.Namespace) -> None:
     from cleanup import cleanup_runs
 
@@ -829,6 +836,9 @@ def main() -> None:
     p = sub.add_parser("replay")
     p.add_argument("run_id")
     p.set_defaults(action=replay)
+    p = sub.add_parser("compare")
+    p.add_argument("run_ids", nargs="+")
+    p.set_defaults(action=compare)
     p = sub.add_parser("cleanup")
     p.add_argument("run_id")
     p.add_argument("--execute", action="store_true")

@@ -468,7 +468,7 @@ def run_checks(turns: list[dict], workspace: Path, config: dict, env: dict[str, 
         **results,
         "activation": activation(turns),
         "human_turns": human_turns(turns),
-        "agent_cost_usd": round(sum(c for c in costs if isinstance(c, (int, float))), 4),
+        "agent_cost_usd": round(sum(costs), 4) if costs and all(type(c) in (int, float) for c in costs) else None,
         "agent_turn_ms": sum(d for turn in turns if isinstance(d := (turn.get("result") or {}).get("duration_ms"), int)),
         "hard_failures": [name for name in HARD if not results[name]["passed"]],
     }

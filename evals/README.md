@@ -280,7 +280,12 @@ and Slack approval; a suggested DM is not a real Slack reply. Run quickstart
 partial, other_repo or failed_deploy. The custom and existing cases probe a
 real local runtime with a loopback model. Repeat with the candidate ref and the
 same profile, once for calibration then at least three trials per case and ref.
-Compare check rates, cost, elapsed time and human turns. Clean up each run below.
+After collecting reports, run `$HARBOR_PY evals/harness.py compare RUN_ID [RUN_ID ...]`
+without the calibration runs. Compare groups with matching profile, source SHA,
+content digest and scenario. Trials missing a valid transcript or matching skill
+are excluded from rates and means, but still count toward trials and reported
+hard failures. Missing measurements do not count as failures. Cost covers the
+coding agent, not the simulator or infrastructure. Clean up each run below.
 
 ## Cleanup and retention
 

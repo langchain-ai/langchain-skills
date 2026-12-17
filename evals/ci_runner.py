@@ -45,7 +45,10 @@ def _summarize_report(report: dict) -> dict:
         names = ("evaluator_pair", "chain_configuration", "insights_job")
     else:
         names = [name for name, result in validators.items() if isinstance(result, dict) and "passed" in result]
-    checks = {name: bool((validators.get(name) or {}).get("passed")) for name in names}
+    checks = {}
+    for name in names:
+        value = (validators.get(name) or {}).get("passed", False)
+        checks[name] = value if type(value) is bool else None
     if type(local.get("verifier_passed")) is bool:
         checks["harbor_verifier"] = local["verifier_passed"]
     traces = live.get("traces") or []
@@ -57,7 +60,8 @@ def _summarize_report(report: dict) -> dict:
         "profile": report["profile"],
         "run_id": str(UUID(report["run_id"])),
         "source_sha": source_sha,
-        "agent_cost_usd": metric(local.get("agent_cost_usd")),
+        "agent_cost_usd": metric(validators.get("agent_cost_usd", local.get("agent_cost_usd"))),
+        "human_turns": metric((validators.get("human_turns") or {}).get("total")),
         "agent_seconds": metric(local.get("agent_seconds")),
         "total_seconds": metric(local.get("total_seconds")),
         "tool_call_count": sum(metric(count) or 0 for count in (local.get("tool_calls") or {}).values()),
@@ -70,6 +74,41 @@ def _summarize_report(report: dict) -> dict:
         ),
         "validators": checks,
     }
+
+
+def compare_onboarding(reports: list[dict]) -> list[dict]:
+    """Group comparable trials without treating an unknown measurement as a failure."""
+    groups = {}
+    seen = set()
+    for report in reports:
+        if report.get("task") != "mda-onboarding" or report["run_id"] in seen:
+            raise ValueError("expected distinct mda-onboarding reports")
+        seen.add(report["run_id"])
+        summary = _summarize_report(report)
+        key = (report["scenario"], report["skill_sha"], report["profile"], summary["source_sha"], report["content_digest"])
+        if not all(key):
+            raise ValueError("incomplete comparison metadata")
+        groups.setdefault(key, []).append(summary)
+
+    output = []
+    for (scenario, sha, profile, source, digest), trials in sorted(groups.items()):
+        eligible = [t for t in trials if t["validators"].get("skill_revision") is True
+                    and t["validators"].get("transcript") is True]
+        checks = {}
+        for name in sorted({name for t in trials for name in t["validators"]}):
+            values = [t["validators"].get(name) for t in eligible]
+            known = [v for v in values if v is not None]
+            checks[name] = {"passed": sum(known), "measured": len(known),
+                            "pass_rate": sum(known) / len(known) if known else None}
+        metrics = {}
+        for name in ("agent_cost_usd", "total_seconds", "human_turns"):
+            values = [t[name] for t in eligible if t[name] is not None]
+            metrics[name] = {"mean": sum(values) / len(values) if values else None, "measured": len(values)}
+        output.append({"scenario": scenario, "skill_sha": sha, "profile": profile, "source_sha": source,
+                       "content_digest": digest, "trials": len(trials), "eligible": len(eligible),
+                       "hard_failures": sum(t["validators"].get("harbor_verifier") is False for t in trials),
+                       "metrics": metrics, "checks": checks})
+    return output
 
 
 def _has_held_out_fixtures(task: str) -> bool:

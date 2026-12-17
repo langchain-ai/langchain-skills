@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from uuid import uuid4
 
-from ci_runner import _has_held_out_fixtures, _summarize_report
+from ci_runner import _has_held_out_fixtures, _summarize_report, compare_onboarding
 
 
 class SummaryTests(unittest.TestCase):
@@ -56,6 +56,25 @@ class SummaryTests(unittest.TestCase):
             "local": {"verifier_passed": False},
         })
         self.assertEqual(summary["validators"], {"harbor_verifier": False})
+
+    def test_onboarding_comparison(self):
+        def trial(passed, sha="b", matched=True):
+            return {"task": "mda-onboarding", "scenario": "quickstart", "profile": "mda-baseline",
+                    "run_id": str(uuid4()), "source_sha": "a" * 40, "content_digest": "c" * 64,
+                    "skill_sha": sha * 40, "local": {"total_seconds": 20, "verifier_passed": True},
+                    "validators": {"skill_revision": {"passed": matched}, "transcript": {"passed": True},
+                                   "human_turns": {"total": 2}, "agent_cost_usd": 0.25,
+                                   "default_agent": {"passed": passed, "evidence": "private-text"}}}
+
+        old, new = compare_onboarding([trial(True), trial(False), trial(None), trial(True, matched=False), trial(None, "d")])
+        self.assertEqual((old["trials"], old["eligible"]), (4, 3))
+        self.assertEqual(old["checks"]["default_agent"], {"passed": 1, "measured": 2, "pass_rate": 0.5})
+        self.assertIsNone(new["checks"]["default_agent"]["pass_rate"])
+        self.assertEqual(new["metrics"]["human_turns"]["mean"], 2)
+        self.assertEqual(new["metrics"]["agent_cost_usd"]["mean"], 0.25)
+        self.assertNotIn("private", str(old))
+        with self.assertRaises(ValueError):
+            compare_onboarding([trial(True)] * 2)
 
     def test_free_form_metrics_are_not_uploaded(self) -> None:
         summary = _summarize_report({
