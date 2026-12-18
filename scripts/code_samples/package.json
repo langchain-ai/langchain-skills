@@ -1,0 +1,17 @@
+{
+  "name": "langchain-skills-code-samples",
+  "private": true,
+  "type": "module",
+  "description": "Packages the TypeScript code samples in the skills are checked against. Keep them at latest: the check exists to catch samples that drift from the latest releases.",
+  "dependencies": {
+    "@langchain/core": "latest",
+    "@langchain/langgraph": "latest",
+    "deepagents": "latest",
+    "langchain": "latest",
+    "langsmith": "latest"
+  },
+  "devDependencies": {
+    "@types/node": "latest",
+    "typescript": "latest"
+  }
+}
