@@ -120,7 +120,7 @@ servers.
 
 The OpenAI plugin directory connects one MCP server per plugin. Its listing
 connects the hosted LangSmith MCP (`https://api.smith.langchain.com/mcp`) on the
-read-only `core` toolset, signed in with OAuth, instead of the documentation
+`core` toolset (reads, plus creating a no-code agent), signed in with OAuth, instead of the documentation
 servers. That server is defined in `openai/mcp.json`, so other install paths
 are unchanged. Build the ZIP to upload there with
 `uv run --no-project scripts/build_openai_package.py`. The listing, review test

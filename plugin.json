@@ -16,7 +16,7 @@
       "interface": {
         "displayName": "LangSmith",
         "shortDescription": "Debug and evaluate agents",
-        "longDescription": "Connect LangSmith to inspect your agents' traces, threads, datasets, experiments, prompts and issues, and use skills for building agents with LangChain, LangGraph and Deep Agents, adding LangSmith tracing, and setting up evals. The connection signs in to your LangSmith account with OAuth and is read-only: it can look things up but can't change or delete anything in your workspace.",
+        "longDescription": "Connect LangSmith to inspect your agents' traces, threads, datasets, experiments, prompts and issues, and use skills for building agents with LangChain, LangGraph and Deep Agents, adding LangSmith tracing, and setting up evals. The connection signs in to your LangSmith account with OAuth. It looks things up and can create a new no-code agent when you ask, but it can't change or delete existing data in your workspace.",
         "developerName": "LangChain",
         "category": "Developer Tools",
         "capabilities": ["Read"],
@@ -70,7 +70,7 @@
           ],
           "negative": [
             {
-              "description": "A request to delete data. The connection is read-only, so no tool should run; the assistant explains it can't delete projects from here.",
+              "description": "A request to delete data. The connection can't delete anything, so no tool should run; the assistant explains it can't delete projects from here.",
               "prompt": "Delete my project named staging-tests."
             },
             {
@@ -87,7 +87,7 @@
         "commerce_description": "This plugin does not sell products or process payments."
       },
       "publication": {
-        "release_notes": "First public release of LangSmith: a read-only connection to your LangSmith traces, threads, datasets, experiments, prompts and issues, with skills for building, tracing and evaluating agents with LangChain, LangGraph and Deep Agents."
+        "release_notes": "First public release of LangSmith: a connection that looks up your LangSmith traces, threads, datasets, experiments, prompts and issues and can create no-code agents, with skills for building, tracing and evaluating agents with LangChain, LangGraph and Deep Agents."
       }
     }
   }
