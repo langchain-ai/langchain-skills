@@ -101,6 +101,28 @@ Resume an existing or partial project rather than scaffolding it again. Read
 installed SDK version, and load only the docs pages for the capabilities being
 added or changed.
 
+### Sign in from a remote sandbox
+
+Skip sign-in for offline builds. When a step needs LangSmith, reuse existing
+access first. If sign-in is needed, explain that approval saves credentials in
+the sandbox. Only proceed in a sandbox the user trusts.
+
+1. Run `langsmith auth login --no-browser` **in the sandbox** using a terminal
+   that can keep running while you message the user. Immediately share the
+   CLI's activation URL and user code privately with the user. Ask them to
+   verify the code and approve in their own browser. Keep the CLI polling.
+2. Wait for the CLI to succeed, not just browser approval. In a new process
+   with the same home directory, profile, and API endpoint, run
+   `langsmith workspaces list` to verify access to the intended workspace.
+   Resume the requested step. Sign-in is not permission to deploy.
+3. If login expires, start a fresh login rather than reusing the link. If
+   the shell can't keep polling, offer a terminal in the same sandbox or
+   explain the limitation. Never ask the user to transfer credentials.
+
+Studio also needs a route from the user's browser to the dev server. Sandbox
+localhost isn't the user's localhost. Use private port forwarding if available;
+otherwise test inside the sandbox and explain what remains unverified.
+
 ### Verify and hand off
 
 - **Test custom projects locally.** Follow the local-development guide. Check
