@@ -16,8 +16,9 @@ Python (```python / ```py fences), against the packages installed in the running
     (`Client().evaluate(num_repetitions=3)`), unless the callable takes **kwargs
 
 TypeScript / JavaScript (```ts, typescript, tsx, js, javascript, mjs fences):
-  - every import declaration type-checks with `tsc` against the latest npm releases of the
-    packages in scripts/code_samples/package.json, so a missing module or export fails
+  - every package import type-checks with `tsc` against the latest npm releases of the packages
+    in scripts/code_samples/package.json, so a missing module or export fails (imports of local
+    paths such as `./agent` are skipped)
 
 Names a sample uses without defining (placeholders like `target` or `graph`) are not checked.
 
@@ -65,7 +66,7 @@ SKIP = re.compile(r"^\s*<!--\s*code-sample:\s*skip\b\s*(.*?)\s*-->\s*$")
 # An import declaration, possibly spanning lines: `import x from "y"`, `import { a,\n b } from "y"`,
 # `import "y"`, `import type { T } from "y"`, `export { a } from "y"`.
 TS_IMPORT = re.compile(
-    r"^\s*(?:import|export)\s+(?:type\s+)?(?:[^'\";]*?\sfrom\s+)?['\"][^'\"]+['\"]\s*;?",
+    r"^\s*(?:import|export)\s+(?:type\s+)?(?:[^'\";]*?\sfrom\s+)?['\"]([^'\"]+)['\"]\s*;?",
     re.MULTILINE | re.DOTALL,
 )
 
@@ -252,6 +253,11 @@ def check_python(sample: Sample) -> list[tuple[int, str]]:
         accepted = {
             n for n, p in params.items() if p.kind is not inspect.Parameter.POSITIONAL_ONLY
         }
+        # Pydantic models list field aliases in their signature, but with populate_by_name
+        # they also take the field names (`ChatModel(model_name=...)`).
+        fields = getattr(func, "model_fields", None) if inspect.isclass(func) else None
+        if isinstance(fields, dict):
+            accepted |= set(fields)
         for keyword in node.keywords:
             if keyword.arg is not None and keyword.arg not in accepted:
                 add(keyword, f"{qualname(func)}() has no keyword argument {keyword.arg!r}")
@@ -292,9 +298,15 @@ def python_versions() -> str:
 
 
 def ts_imports(code: str) -> list[tuple[int, str]]:
-    """Return (line in block, statement) for each import declaration in a block."""
+    """Return (line in block, statement) for each package import declaration in a block.
+
+    Relative and absolute path imports (`./agent`, `/src/x`) point at the reader's own files, so
+    they are skipped, like relative imports in Python samples.
+    """
     return [
-        (code.count("\n", 0, m.start()) + 1, m.group(0).strip()) for m in TS_IMPORT.finditer(code)
+        (code.count("\n", 0, m.start()) + 1, m.group(0).strip())
+        for m in TS_IMPORT.finditer(code)
+        if not m.group(1).startswith((".", "/"))
     ]
 
 

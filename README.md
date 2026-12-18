@@ -365,6 +365,8 @@ A sample that needs a package not in `scripts/code_samples/requirements.txt`
 (Python) or `scripts/code_samples/package.json` (TypeScript) fails until the
 package is added there. To skip a sample that is meant to be wrong, such as a
 "don't do this" example, put `<!-- code-sample: skip <reason> -->` on the line
-before its opening fence. The `skills-code-samples` workflow runs the check on
-pull requests that change skills and weekly; a failing weekly run opens or
-updates an issue naming the failing skills.
+before its opening fence. Imports of local files (`./agent` in TypeScript,
+relative imports in Python) are not checked. The `skills-code-samples` workflow
+checks the skill files a pull request changes, and every skill weekly; a failing
+weekly or manually dispatched run opens or updates an issue naming the failing
+skills.

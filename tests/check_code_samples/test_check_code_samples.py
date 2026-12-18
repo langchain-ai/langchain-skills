@@ -139,6 +139,51 @@ class PythonTest(unittest.TestCase):
             """), [])
 
 
+class PydanticFieldNamesTest(unittest.TestCase):
+    def test_field_names_are_accepted_besides_aliases(self):
+        import inspect
+        import types
+
+        class Model:
+            # What a pydantic model with an aliased field looks like to the checker.
+            __signature__ = inspect.Signature(
+                [inspect.Parameter("model", inspect.Parameter.KEYWORD_ONLY)]
+            )
+            model_fields = {"model_name": object()}
+
+            def __init__(self, **data):
+                pass
+
+        module = types.ModuleType("fake_models")
+        module.Model = Model
+        sys.modules["fake_models"] = module
+        self.addCleanup(sys.modules.pop, "fake_models")
+        found = problems("""\
+            from fake_models import Model
+
+            Model(model_name="x")
+            Model(model="x")
+            Model(modle="x")
+            """)
+        self.assertEqual([line for line, _ in found], [5])
+
+
+class TypeScriptImportsTest(unittest.TestCase):
+    def test_relative_and_path_imports_are_skipped(self):
+        code = textwrap.dedent("""\
+            import { graph } from "./agent";
+            import { tool } from "/src/tools";
+            import {
+              createAgent,
+            } from "langchain";
+            import "dotenv/config";
+            """)
+        self.assertEqual(
+            [line for line, _ in check.ts_imports(code)],
+            [3, 6],
+        )
+
+
 class ReportTest(unittest.TestCase):
     def test_names_each_failing_skill(self):
         sample = check.Sample(ROOT / "skills/demo-skill/SKILL.md", 10, "python", "")
