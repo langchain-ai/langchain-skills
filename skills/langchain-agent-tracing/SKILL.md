@@ -158,7 +158,9 @@ middleware. Calls into a deployed Agent Server have their own guide.
 When a Python agent calls an MCP server that you also run, wrap the client and
 the server with the SDK's MCP wrappers (`wrap_mcp_client` and
 `wrap_mcp_server` from `langsmith.integrations.mcp`) instead of passing headers
-by hand. Each tool call becomes a `tool` run, and with `distributed_tracing=True`
+by hand. `wrap_mcp_server` accepts only an `mcp` `MCPServer` or low-level
+`Server` and raises `TypeError` for anything else; for FastMCP or another
+framework built on `mcp`, call `configure_mcp()` before creating the server. Each tool call becomes a `tool` run, and with `distributed_tracing=True`
 on both sides the server's run nests under the client's, so the agent and the
 server appear as one trace. This requires `mcp>=2`; check the reference for the
 current signatures.
