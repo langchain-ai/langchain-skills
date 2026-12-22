@@ -1,13 +1,12 @@
 # Evals philosophy
 
-The Harbor harness in `evals/` measures whether the skills in this repository
-make coding agents more effective. **The `skill-claims` check keeps what a
+A Harbor harness, kept in a separate repository, measures whether the skills in
+this repository make coding agents more effective. **The `skill-claims` check keeps what a
 skill says accurate against the docs; the harness checks whether that guidance
 helps.** A skill helps when the agent loads it in the situations it was written
 for, the work the agent produces is better, and the improvement is worth its
 cost and latency compared with the same agent without the skill.
-`evals/README.md` covers how to run tasks; this document covers which tasks to
-add and what makes one good.
+This document covers which tasks to add and what makes one good.
 
 ## What earns an eval task
 
@@ -79,8 +78,7 @@ across several runs.
 
 ## How we maintain the harness
 
-- Every task runs in each suite run. Add a new task to the workflow matrix in
-  the same change that adds the task.
+- Every task runs in each suite run.
 - When a skill changes materially, check that its tasks still target what the
   skill claims to improve, and update `Task.md` and the verifier together.
   Retire a task when its skill is removed or it no longer separates the
@@ -89,5 +87,4 @@ across several runs.
   tracing plugin) deliberately and in their own commit, so changes between
   runs can be attributed to skills rather than to the harness. Keep them
   current enough that tasks exercise what users have.
-- The repository, workflow logs, task prompts, and fixtures are public. Never
-  put confidential content or real customer data in a task.
+- Never put confidential content or real customer data in a task.
