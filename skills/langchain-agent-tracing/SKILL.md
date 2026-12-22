@@ -16,10 +16,9 @@ without stable metadata there is nothing to filter or alert on.
 Check how the target workspace organizes traces before configuring a
 destination. Run `langsmith agents list --workspace <workspace-id> --format json`.
 If it returns registered agents, the workspace is agent-based. An empty result
-or an error is not conclusive: confirm in the LangSmith UI, where the top-left
-control names the workspace in an agent-based workspace and shows the LangSmith
-logo with an **Application** picker in a project-based one. If it is still
-unclear, ask the user before choosing a destination.
+or an error is not conclusive. Workspaces open in the agent experience by
+default, but a workspace can opt out to the classic, project-based experience
+in its settings, so ask the user before choosing a destination.
 
 In an agent-based workspace:
 
