@@ -9,15 +9,14 @@ from scripts.lint_skills import parse_frontmatter
 
 ROOT = Path(__file__).resolve().parents[2]
 SKILLS = ROOT / "skills"
-CURRENT = "langchain-managed-agents"
-PREVIOUS = "langchain-managed-deep-agents"
+NAME = "langchain-managed-agents"
+RETIRED_NAMES = ("managed-deep-agents", "langchain-managed-deep-agents")
 
 
 class ManagedAgentSkillTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.name = CURRENT if (SKILLS / CURRENT).is_dir() else PREVIOUS
-        cls.skill = (SKILLS / cls.name / "SKILL.md").read_text(encoding="utf-8")
+        cls.skill = (SKILLS / NAME / "SKILL.md").read_text(encoding="utf-8")
 
     def section(self, heading: str) -> str:
         match = re.search(rf"^### {re.escape(heading)}\s*$", self.skill, re.MULTILINE)
@@ -26,25 +25,18 @@ class ManagedAgentSkillTests(unittest.TestCase):
         return " ".join(body.lower().split())
 
     def test_published_names_resolve_to_the_active_skill(self) -> None:
-        self.assertEqual(parse_frontmatter(self.skill)["name"], self.name)
-        for stub in (ROOT / "config/skills/managed-deep-agents", SKILLS / ".legacy/managed-deep-agents"):
+        self.assertEqual(parse_frontmatter(self.skill)["name"], NAME)
+        stubs = [ROOT / "config/skills/managed-deep-agents", *(SKILLS / ".legacy" / name for name in RETIRED_NAMES)]
+        for stub in stubs:
             with self.subTest(stub=stub):
-                self.assertIn(f"--skill {self.name} ", (stub / "SKILL.md").read_text())
-        if self.name == CURRENT:
-            alias = (SKILLS / PREVIOUS / "SKILL.md").read_text()
-            self.assertEqual(parse_frontmatter(alias)["name"], PREVIOUS)
-            self.assertIn(f"(../{CURRENT}/SKILL.md)", alias)
+                self.assertIn(f"--skill {NAME} ", (stub / "SKILL.md").read_text())
 
     def test_ask_before_setup_and_skip_known_choices(self) -> None:
         start = self.section("Starting a new agent")
-        if self.name == PREVIOUS and "before scaffolding" in start:
-            self.assertIn("before scaffolding, ask only for choices the user hasn't already made", start)
-            self.assertRegex(start, r"what should the agent do[^?]+python or typescript[^?]+which model .*\?")
-            return
         self.assertRegex(start, r"before running setup commands or writing files, ask [^.]+together")
         self.assertRegex(start, r"skip [^.]+already answered")
-        questions, wait, _ = start.partition("wait for both choices")
-        self.assertTrue(wait, "Wait for both choices before setup")
+        questions, wait, _ = start.partition("wait for these choices")
+        self.assertTrue(wait, "Wait for these choices before setup")
         self.assertRegex(questions, r"quickstart[^?]+or build your own[^?]*\?")
         self.assertRegex(questions, r"default model[^?]+or bring your own[^?]+key\?")
         self.assertIn("quickstart link alone doesn't select the example", start)
@@ -54,9 +46,8 @@ class ManagedAgentSkillTests(unittest.TestCase):
     def test_resume_without_replacing_the_project(self) -> None:
         existing = self.section("Modifying an existing project")
         self.assertIn("match the project's existing layout", existing)
-        if self.name == CURRENT:
-            self.assertIn("resume an existing or partial project", existing)
-            self.assertIn("`agents.md`", existing)
+        self.assertIn("resume an existing or partial project", existing)
+        self.assertIn("`agents.md`", existing)
         export = self.section("Working from a Studio export")
         self.assertIn("don't scaffold a replacement", export)
 
@@ -65,5 +56,4 @@ class ManagedAgentSkillTests(unittest.TestCase):
         self.assertIn("deploy only when explicitly requested", handoff)
         self.assertIn("keep secrets out of code and commits", handoff)
         self.assertIn("keep `.env` files out of version control", handoff)
-        if self.name == CURRENT:
-            self.assertRegex(handoff, r"if deployment fails,[^.]+how to retry")
+        self.assertRegex(handoff, r"if deployment fails,[^.]+how to retry")
