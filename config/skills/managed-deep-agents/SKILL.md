@@ -1,3 +1,10 @@
+---
+name: managed-deep-agents
+description: "Retired skill, replaced by `langchain-managed-agents`. Use for building, testing, or deploying Managed Deep Agents in LangSmith with the mda CLI: it tells you to switch to `langchain-managed-agents`."
+metadata:
+  internal: "true"
+---
+
 # managed-deep-agents moved to langchain-managed-agents
 
 This skill is now `langchain-managed-agents`. Read

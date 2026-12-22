@@ -16,10 +16,9 @@ without stable metadata there is nothing to filter or alert on.
 Check how the target workspace organizes traces before configuring a
 destination. Run `langsmith agents list --workspace <workspace-id> --format json`.
 If it returns registered agents, the workspace is agent-based. An empty result
-or an error is not conclusive: confirm in the LangSmith UI, where the top-left
-control names the workspace in an agent-based workspace and shows the LangSmith
-logo with an **Application** picker in a project-based one. If it is still
-unclear, ask the user before choosing a destination.
+or an error is not conclusive. Workspaces open in the agent experience by
+default, but a workspace can opt out to the classic, project-based experience
+in its settings, so ask the user before choosing a destination.
 
 In an agent-based workspace:
 
@@ -124,7 +123,9 @@ For scoring and alerting on these traces, use `langchain-agent-monitoring`.
   the SDK and LangChain; it does not apply to direct API logging.
 - Use the SDK's tracing context to disable tracing for low-value requests or
   tenants with zero-retention requirements, and to enable it for one code path
-  without turning it on globally.
+  without turning it on globally. In TypeScript LangChain and LangGraph code,
+  trace a single invocation by passing a `LangChainTracer` in `callbacks`
+  instead.
 - Online evaluators sample the traces that remain, so the effective coverage
   is the product of both rates. Check how sampling treats multi-turn threads
   before relying on thread-level evaluation of sampled traffic.
@@ -158,7 +159,9 @@ middleware. Calls into a deployed Agent Server have their own guide.
 When a Python agent calls an MCP server that you also run, wrap the client and
 the server with the SDK's MCP wrappers (`wrap_mcp_client` and
 `wrap_mcp_server` from `langsmith.integrations.mcp`) instead of passing headers
-by hand. Each tool call becomes a `tool` run, and with `distributed_tracing=True`
+by hand. `wrap_mcp_server` accepts only an `mcp` `MCPServer` or low-level
+`Server`; for FastMCP or another framework built on `mcp`, call
+`configure_mcp()` before creating the server. Each tool call becomes a `tool` run, and with `distributed_tracing=True`
 on both sides the server's run nests under the client's, so the agent and the
 server appear as one trace. This requires `mcp>=2`; check the reference for the
 current signatures.

@@ -1,3 +1,10 @@
+---
+name: eval-engineering
+description: "Retired skill, replaced by `langchain-eval-engineering`. Use for agent evals, Harbor tasks, Task Specs, and benchmark design: it tells you to switch to `langchain-eval-engineering`."
+metadata:
+  internal: "true"
+---
+
 # eval-engineering moved to langchain-eval-engineering
 
 This skill is now `langchain-eval-engineering`. Read

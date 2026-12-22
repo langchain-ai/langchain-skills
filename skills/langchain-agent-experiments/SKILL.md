@@ -75,8 +75,8 @@ Keep failure and edge cases, not only the happy path.
 ### Create and maintain it with the CLI
 
 Write the first version as a JSON array of `{"inputs": {...}, "outputs": {...}}`
-objects and upload it. `upload` always creates a new dataset and reads only
-`inputs` and `outputs`, so add metadata and splits afterward.
+objects, with optional `metadata`, and upload it. `upload` always creates a new
+dataset and does not set splits, so add those afterward.
 
 ```bash
 langsmith datasets upload ./dataset.json --name "support-agent-regression"

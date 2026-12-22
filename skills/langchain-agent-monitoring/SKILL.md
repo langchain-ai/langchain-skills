@@ -116,7 +116,7 @@ account for its uncertainty.
   the flagged cases on that feedback key, as in the
   [CLI setup](references/chained-eval-cli-setup.md). To narrow further by a
   property no evaluator scores, add a Boolean attribute with **Filter**
-  selected. An insight without a filter categorizes all traffic, which answers
+  selected. An insight without a filter samples from all traffic, which answers
   a broader question than why the flagged cases failed. The breakdown table
   shows feedback scores per category. Keep each insight focused on one
   behavior.
@@ -124,9 +124,12 @@ account for its uncertainty.
   confirmed feedback to an annotation queue with a review rubric. Use a Custom
   App when reviewers need a tailored view of the trace, judge explanation, and
   related context; follow the current Custom App scaffold and docs.
-- **Monitor and respond:** Chart confirmed case counts or rates over time and
-  alert on that feedback key. Prefer counts for sparse traffic and rates when
-  volume supports them; check historical behavior before choosing a threshold.
+- **Monitor and respond:** Chart confirmed case counts or percentages over
+  time. Prefer counts for sparse traffic and percentages when volume supports
+  them. To alert, create a **Feedback Score** alert on that feedback key. It
+  averages the key over a time window, so a 0/1 key gives the flagged fraction,
+  and with sparse traffic one case can cross the threshold. Check historical
+  behavior with the alert preview before choosing a threshold.
 - **Enrich Engine:** If using Engine, let evaluation feedback on traces inform
   issue discovery. Keep feedback keys and comments clear so the resulting issue
   evidence is interpretable.
