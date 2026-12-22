@@ -1,0 +1,8 @@
+# Packages the Python code samples in the skills are checked against. Leave them unpinned:
+# the check exists to catch samples that drift from the latest releases.
+deepagents
+langchain
+langchain-core
+langgraph
+langsmith
+openevals[typesafe]

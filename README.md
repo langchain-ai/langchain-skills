@@ -344,3 +344,29 @@ uv run --no-project scripts/check_cli_commands.py path/to/SKILL.md
 It uses the `langsmith` on your `PATH` (override with `LANGSMITH_BIN`). The
 `skills-cli-check` workflow runs it against the latest CLI release on every pull
 request and weekly.
+
+### Checking skill code samples
+
+`scripts/check_code_samples.py` checks the Python and TypeScript code blocks in
+`skills/` and `config/skills/` against the latest releases of LangChain,
+LangGraph, Deep Agents and LangSmith, without running them. For Python it
+imports every module and name a sample imports, checks attributes used on
+imported modules and classes, and checks keyword arguments passed to imported
+callables. For TypeScript it type-checks each sample's imports with `tsc`.
+Placeholder names a sample uses without defining are not checked.
+
+```bash
+uv run --no-project --python 3.12 \
+  --with-requirements scripts/code_samples/requirements.txt \
+  scripts/check_code_samples.py            # add paths to check only some files
+```
+
+A sample that needs a package not in `scripts/code_samples/requirements.txt`
+(Python) or `scripts/code_samples/package.json` (TypeScript) fails until the
+package is added there. To skip a sample that is meant to be wrong, such as a
+"don't do this" example, put `<!-- code-sample: skip <reason> -->` on the line
+before its opening fence. Imports of local files (`./agent` in TypeScript,
+relative imports in Python) are not checked. The `skills-code-samples` workflow
+checks the skill files a pull request changes, and every skill weekly; a failing
+weekly or manually dispatched run opens or updates an issue naming the failing
+skills.
