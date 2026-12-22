@@ -22,7 +22,7 @@ permissions:
   contents: read
 
 jobs:
-  check:
+  code-samples:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -71,7 +71,7 @@ jobs:
           if-no-files-found: ignore
 
   report:
-    needs: check
+    needs: code-samples
     if: failure() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
