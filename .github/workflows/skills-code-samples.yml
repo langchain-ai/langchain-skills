@@ -1,0 +1,105 @@
+name: skills-code-samples
+
+# Checks the Python and TypeScript code samples in the skills against the latest releases of
+# LangChain, LangGraph, Deep Agents and LangSmith (imports, attributes, keyword arguments, and
+# TypeScript imports via tsc). Pull requests check only the skill files they change, unless they
+# change the checker itself. The weekly run checks every skill to catch releases that break samples
+# nobody edited, and opens or updates an issue naming the failing skills.
+on:
+  pull_request:
+    paths:
+      - "skills/**"
+      - "config/skills/**"
+      - "scripts/check_code_samples.py"
+      - "scripts/code_samples/**"
+      - "tests/check_code_samples/**"
+      - ".github/workflows/skills-code-samples.yml"
+  schedule:
+    - cron: "0 9 * * 1" # Mondays 09:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  code-samples:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: false
+
+      - name: Test the checker
+        run: uv run --no-project --python 3.11 python -m unittest discover -s tests/check_code_samples -v
+
+      - name: Check code samples against the latest releases
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          paths=()
+          if [ -n "$BASE_SHA" ]; then
+            changed="$(git diff --name-only --diff-filter=d "$BASE_SHA"...HEAD)"
+            # A change to the checker or its package lists can affect every skill.
+            if ! grep -qE '^(scripts/check_code_samples\.py|scripts/code_samples/|\.github/workflows/skills-code-samples\.yml)' <<<"$changed"; then
+              mapfile -t paths < <(grep -E '^(skills|config/skills)/.*\.md$' <<<"$changed" || true)
+              if [ "${#paths[@]}" -eq 0 ]; then
+                echo "No changed skill Markdown files to check."
+                exit 0
+              fi
+            fi
+          fi
+          uv run --no-project --python 3.12 --refresh \
+            --with-requirements scripts/code_samples/requirements.txt \
+            scripts/check_code_samples.py "${paths[@]}" --report "$RUNNER_TEMP/code-samples.md"
+
+      - name: Upload the failure report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: code-samples-report
+          path: ${{ runner.temp }}/code-samples.md
+          if-no-files-found: ignore
+
+  report:
+    needs: code-samples
+    if: failure() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: code-samples-report
+          path: report
+
+      - name: Open or update the tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          prefix="Skill code samples fail against the latest releases"
+          details="$(cat report/code-samples.md 2>/dev/null || true)"
+          skills="$(printf '%s\n' "$details" | sed -n 's/^Failing skills: //p' | tr -d '`')"
+          title="$prefix${skills:+: $skills}"
+          body="$(printf 'The code sample check failed: %s\n\n%s\n\nFix the samples, or mark an intentionally wrong one with `<!-- code-sample: skip <reason> -->` on the line before its fence. See `scripts/check_code_samples.py`.\n' \
+            "$RUN_URL" "${details:-The check failed before writing a report; see the run log.}")"
+          number="$(gh issue list --state open --search "\"$prefix\" in:title" \
+            --json number,title --jq "map(select(.title | startswith(\"$prefix\"))) | .[0].number // empty")"
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --title "$title" --body "$body"
+            gh issue comment "$number" --body "Still failing: $RUN_URL"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi

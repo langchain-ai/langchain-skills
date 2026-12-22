@@ -118,8 +118,11 @@ documentation team; use it only with the user's agreement. The plugin does not
 register LangSmith Remote MCP. Skills-only installation does not register MCP
 servers.
 
-The OpenAI plugin directory connects one MCP server per plugin, so its listing
-includes only `langchain-docs`. Build the ZIP to upload there with
+The OpenAI plugin directory connects one MCP server per plugin. Its listing
+connects the hosted LangSmith MCP (`https://api.smith.langchain.com/mcp`) on the
+read-only `core` toolset, signed in with OAuth, instead of the documentation
+servers. That server is defined in `openai/mcp.json`, so other install paths
+are unchanged. Build the ZIP to upload there with
 `uv run --no-project scripts/build_openai_package.py`. The listing, review test
 cases, and release notes live under `extensions.com.openai` in `plugin.json`.
 
@@ -150,11 +153,14 @@ CLI help to verify implementation details.
 Earlier versions of this repository shipped many smaller skills, such as
 `langchain-fundamentals` and `langgraph-persistence`, and
 [`langsmith-skills`](https://github.com/langchain-ai/langsmith-skills) shipped
-the LangSmith ones. The plugin's skills replace all of them; `managed-deep-agents`
-is now `langchain-managed-deep-agents`. Remove the old skills before installing
-the plugin, so the agent doesn't see two overlapping sets of guidance.
+the LangSmith ones. The plugin's skills replace all of them. Remove old
+standalone copies before installing the plugin so the agent doesn't see
+overlapping guidance.
 
-Old names in this repository still install with
+`langchain-managed-deep-agents` is now `langchain-managed-agents`.
+
+Retired names, including `langchain-managed-deep-agents` and
+`managed-deep-agents`, still install with
 `npx skills add langchain-ai/langchain-skills --skill <old-name>`, so existing
 docs and scripts keep working. Each installs a short redirect from
 `skills/.legacy/` that points the agent to its replacement. `--skill '*'` and
@@ -169,7 +175,8 @@ the plugin skip these redirects.
      deep-agents-orchestration deepagents-python-quickstart \
      deepagents-typescript-quickstart ecosystem-primer eval-engineering \
      framework-selection langchain-agent-starter-kit langchain-agents \
-     langchain-dependencies langchain-fundamentals langchain-middleware \
+     langchain-dependencies langchain-fundamentals \
+     langchain-managed-deep-agents langchain-middleware \
      langchain-models langchain-output langchain-python-quickstart \
      langchain-rag langchain-typescript-quickstart langgraph-cli langgraph-code \
      langgraph-decision-models langgraph-execution langgraph-fundamentals \
@@ -337,3 +344,29 @@ uv run --no-project scripts/check_cli_commands.py path/to/SKILL.md
 It uses the `langsmith` on your `PATH` (override with `LANGSMITH_BIN`). The
 `skills-cli-check` workflow runs it against the latest CLI release on every pull
 request and weekly.
+
+### Checking skill code samples
+
+`scripts/check_code_samples.py` checks the Python and TypeScript code blocks in
+`skills/` and `config/skills/` against the latest releases of LangChain,
+LangGraph, Deep Agents and LangSmith, without running them. For Python it
+imports every module and name a sample imports, checks attributes used on
+imported modules and classes, and checks keyword arguments passed to imported
+callables. For TypeScript it type-checks each sample's imports with `tsc`.
+Placeholder names a sample uses without defining are not checked.
+
+```bash
+uv run --no-project --python 3.12 \
+  --with-requirements scripts/code_samples/requirements.txt \
+  scripts/check_code_samples.py            # add paths to check only some files
+```
+
+A sample that needs a package not in `scripts/code_samples/requirements.txt`
+(Python) or `scripts/code_samples/package.json` (TypeScript) fails until the
+package is added there. To skip a sample that is meant to be wrong, such as a
+"don't do this" example, put `<!-- code-sample: skip <reason> -->` on the line
+before its opening fence. Imports of local files (`./agent` in TypeScript,
+relative imports in Python) are not checked. The `skills-code-samples` workflow
+checks the skill files a pull request changes, and every skill weekly; a failing
+weekly or manually dispatched run opens or updates an issue naming the failing
+skills.

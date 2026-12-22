@@ -3,6 +3,6 @@
 # everything; product teams also review the skills for their products.
 
 *                                         @langchain-ai/agentic-dx @jacobkleiman-LC
-/skills/langchain-managed-deep-agents/    @langchain-ai/agentic-dx @jacobkleiman-LC @victorm-lc
+/skills/langchain-managed-agents/         @langchain-ai/agentic-dx @jacobkleiman-LC @victorm-lc
 /skills/langchain-build-agent/            @langchain-ai/agentic-dx @jacobkleiman-LC @xuro-langchain @sydney-runkle
 /skills/langchain-eval-engineering/       @langchain-ai/agentic-dx @jacobkleiman-LC @vtrivedy
