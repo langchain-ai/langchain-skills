@@ -38,8 +38,9 @@ do not infer an API choice from the ecosystem name alone.
 
 Deep Agents uses LangChain's `create_agent` internally, extending it with
 preconfigured middleware, tools, and system prompting for capabilities such as
-planning, filesystem access, and delegation. It supports further customization
-through tools and middleware.
+filesystem access, delegation, and context management. Task planning is opt-in
+since v0.7: add it through middleware when the work needs a structured task
+list. Deep Agents supports further customization through tools and middleware.
 
 Calling `langchain.agents.create_agent` directly constructs a base LangChain
 agent; it does not include the Deep Agents harness. Use Deep Agents' public
@@ -60,7 +61,7 @@ to configure or extend them.
 For a new reasoning and tool-calling agent, inspect Deep Agents' current
 documentation and extension points before selecting an implementation. Use its
 agent builder for agents that handle complex, multi-step tasks or benefit from its
-built-in planning, filesystem, and subagent capabilities.
+built-in filesystem, subagent, and context-management capabilities.
 
 Preserve an existing application's architecture unless the requested change
 requires revisiting it. Follow explicit user requirements about frameworks.
