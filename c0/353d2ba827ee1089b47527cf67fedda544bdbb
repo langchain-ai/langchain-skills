@@ -1,0 +1,21 @@
+EVALS_PHILOSOPHY.md
+  s_bcdc4504ced831::t_e3199b8cb80f65 3-4,9,81,90
+README.md
+  s_bcdc4504ced831::t_e3199b8cb80f65 329-344
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c0353d2ba827ee1089b47527cf67fedda544bdbb",
+  "prompts": {},
+  "sessions": {
+    "s_bcdc4504ced831": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6c2a40c5-fbe9-4dd2-bf1f-87e3468aa169",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "jacobkleiman-LC <jacob.kleiman@langchain.dev>"
+    }
+  }
+}
