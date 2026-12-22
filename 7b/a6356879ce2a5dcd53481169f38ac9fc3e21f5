@@ -1,0 +1,24 @@
+skills/langchain-managed-agents/SKILL.md
+  s_c0b9a2a7c3a0e3::t_e3d9a1d452e197 74-78,80-81
+README.md
+  s_c0b9a2a7c3a0e3::t_ee277b7626fef2 160,162-167
+  s_c0b9a2a7c3a0e3::t_13cd4ff06b0da4 178-179
+skills/.legacy/langchain-managed-deep-agents/SKILL.md
+  s_c0b9a2a7c3a0e3::t_a539e40fd2d57f 3-5,8,10,12-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7ba6356879ce2a5dcd53481169f38ac9fc3e21f5",
+  "prompts": {},
+  "sessions": {
+    "s_c0b9a2a7c3a0e3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15c2fe83-6080-49a0-ac17-89bf0c653cf3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "jacobkleiman-LC <jacob.kleiman@langchain.dev>"
+    }
+  }
+}

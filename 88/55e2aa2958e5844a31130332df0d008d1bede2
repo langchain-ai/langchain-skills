@@ -1,0 +1,44 @@
+.codex-plugin/plugin.json
+  s_d59adbfde667f6::t_1b9dc220da21bc 3
+skills/langchain-eval-engineering/references/discovery.md
+  s_d59adbfde667f6::t_c3280ba7ce470b 110
+.claude-plugin/plugin.json
+  s_d59adbfde667f6::t_1b9dc220da21bc 4
+skills/langchain-agent-monitoring/references/chained-eval-cli-setup.md
+  s_d59adbfde667f6::t_c3280ba7ce470b 7,28,128,152,163,178,181
+pyproject.toml
+  s_d59adbfde667f6::t_1b9dc220da21bc 3
+skills/langchain-agent-experiments/SKILL.md
+  s_d59adbfde667f6::t_1c0563f0c82032 287-290
+  s_d59adbfde667f6::t_c3280ba7ce470b 69-73,347
+  s_d59adbfde667f6::t_c9bf27ce51f090 91-92
+  s_d59adbfde667f6::t_738f9618f57020 24-28
+skills/langchain-managed-deep-agents/SKILL.md
+  s_d59adbfde667f6::t_c3280ba7ce470b 20-22,110-115
+plugin.json
+  s_d59adbfde667f6::t_1b9dc220da21bc 4
+skills/langchain-agent-monitoring/SKILL.md
+  s_d59adbfde667f6::t_c3280ba7ce470b 56-61,91-99,115-118,170
+skills/langchain-agent-tracing/SKILL.md
+  s_d59adbfde667f6::t_c3280ba7ce470b 68-69,158-165,200-203,228
+skills/langchain-eval-engineering/references/harbor.md
+  s_d59adbfde667f6::t_c3280ba7ce470b 8,13-15,38-46,146-177
+skills/langchain-eval-engineering/SKILL.md
+  s_d59adbfde667f6::t_c3280ba7ce470b 129-135
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8855e2aa2958e5844a31130332df0d008d1bede2",
+  "prompts": {},
+  "sessions": {
+    "s_d59adbfde667f6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8c73db69-ff28-4bc1-9efa-df896cc5eecc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "jacobkleiman-LC <jacob.kleiman@langchain.dev>"
+    }
+  }
+}
