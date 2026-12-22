@@ -326,6 +326,22 @@ after installing this one:
 
 ## Development
 
+### Evaluating the skills
+
+The Harbor harness that measures whether these skills help coding agents lives in
+a separate repository. See [Evals philosophy](EVALS_PHILOSOPHY.md) for what we
+evaluate and why.
+
+### Checking the Managed Agents skill
+
+The skills lint job checks that the Managed Agents skill keeps its key onboarding
+rules, such as what to ask before setup and when deployment is allowed, and that
+its old names still point to it. To run just these checks:
+
+```bash
+uv run --no-project --python 3.11 python -m unittest discover -s tests/skills_lint -p 'test_mda*.py' -v
+```
+
 ### Checking skill CLI commands
 
 Skills should only reference commands that exist in the released LangSmith
